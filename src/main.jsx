@@ -1,34 +1,95 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  ShoppingBag, Search, Heart, User, Menu, Camera, Upload, Plus, Minus,
-  Trash2, ArrowRight, Star, Truck, ShieldCheck, Gift, Package,
-  LayoutDashboard, ShoppingCart, Users, Boxes, BarChart3, Settings,
-  LogOut, ChevronDown, CheckCircle2, Clock, MapPin, Phone, Mail,
-  Sparkles, Image as ImageIcon, X, Download, Filter, Wallet,
-  ClipboardList, Tag, Eye, EyeOff, RefreshCw, AlertCircle, ArrowUpRight,
-  Printer, Layers, Award, FileText, Check
+  ShoppingBag, Search, Heart, User, Menu, Camera, Plus, Minus,
+  Trash2, ArrowRight, Truck, ShieldCheck, Package,
+  LayoutDashboard, LogOut, CheckCircle2, Phone, Sparkles, X, Filter,
+  Wallet, Tag, Eye, EyeOff, AlertCircle, Printer, Layers, Award,
+  Bell, MessageCircle, Instagram, Edit3, Ruler, PlayCircle
 } from 'lucide-react';
 import './style.css';
 import { PhotoCustomizer, SavedPhotos } from './PhotoCustomizer.jsx';
 import AdminDashboard from './AdminDashboard.jsx';
 import {
   getProducts, getOrders, createOrder, authenticate, createAccount,
-  updateAccount, CATEGORIES, ORDER_STATUSES, getSettings
+  reviseOrderSample, getNotificationsForCustomer, markNotificationRead,
+  markAllNotificationsRead, CATEGORIES, getSettings, formatDimensionsDisplay
 } from './db.js';
 
 const LOGO = '/logo.png';
 const money = n => '₹' + Number(n || 0).toLocaleString('en-IN');
+
+function LazyPromoVideo({ src, poster, title, badge, subtitle, onAction, actionLabel }) {
+  const containerRef = useRef(null);
+  const [shouldLoad, setShouldLoad] = useState(false);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setShouldLoad(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      entries => {
+        if (entries.some(e => e.isIntersecting)) {
+          setShouldLoad(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: '150px' }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <article className="video-showcase-card" ref={containerRef}>
+      <div className="video-player-wrap">
+        {shouldLoad ? (
+          <video
+            src={src}
+            poster={poster}
+            controls
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            aria-label={title}
+          />
+        ) : (
+          <img
+            src={poster}
+            alt={title}
+            loading="lazy"
+            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+          />
+        )}
+      </div>
+      <div className="video-card-body">
+        <div>
+          <span className="section-tag" style={{ marginBottom: '4px' }}>{badge}</span>
+          <h3 style={{ fontSize: '20px', fontWeight: '800', color: '#0f172a' }}>{title}</h3>
+          <p style={{ fontSize: '14px', color: '#475569', marginTop: '4px' }}>{subtitle}</p>
+        </div>
+        <button className="btn btn-sm btn-primary" onClick={onAction}>
+          <PlayCircle size={16} /> {actionLabel}
+        </button>
+      </div>
+    </article>
+  );
+}
 
 function App() {
   const [page, setPage] = useState('home');
   const [category, setCategory] = useState('All Products');
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('Featured');
-  
-  // Data State backed by DB
+
+  // Data State backed by persistent DB
   const [products, setProducts] = useState(getProducts);
   const [orders, setOrders] = useState(getOrders);
+  const [settings, setSettings] = useState(getSettings);
   const [cart, setCart] = useState(() => {
     try {
       const saved = localStorage.getItem('om_cart');
@@ -53,28 +114,41 @@ function App() {
       return [];
     }
   });
+  const [notifications, setNotifications] = useState([]);
 
-  // App Settings
-  const [settings] = useState(getSettings);
-
-  // UI state
+  // UI State
   const [mobileMenu, setMobileMenu] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
-  const [customProduct, setCustomProduct] = useState(products[0]?.id || 'WL 01');
+  const [editingCartItem, setEditingCartItem] = useState(null);
+  const [editingOrderSample, setEditingOrderSample] = useState(null);
   const [sharedPhoto, setSharedPhoto] = useState(null);
   const [authModal, setAuthModal] = useState(false);
-  const [authMode, setAuthMode] = useState('login'); // 'login' | 'register' | 'admin'
+  const [authMode, setAuthMode] = useState('login');
   const [authError, setAuthError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const [toast, setToast] = useState('');
   const [placedOrder, setPlacedOrder] = useState(null);
 
-  // Sync Cart, User, Wishlist to localStorage
+  const syncAllFromDB = () => {
+    setProducts(getProducts());
+    setOrders(getOrders());
+    setSettings(getSettings());
+    if (user?.email) {
+      setNotifications(getNotificationsForCustomer(user.email));
+    }
+  };
+
   useEffect(() => {
     try { localStorage.setItem('om_cart', JSON.stringify(cart)); } catch (e) {}
   }, [cart]);
   useEffect(() => {
     try { localStorage.setItem('om_user', JSON.stringify(user)); } catch (e) {}
+    if (user?.email && user.role !== 'admin') {
+      setNotifications(getNotificationsForCustomer(user.email));
+    } else {
+      setNotifications([]);
+    }
   }, [user]);
   useEffect(() => {
     try { localStorage.setItem('om_wishlist', JSON.stringify(wishlist)); } catch (e) {}
@@ -82,11 +156,14 @@ function App() {
 
   const notify = msg => {
     setToast(msg);
-    setTimeout(() => setToast(''), 3000);
+    setTimeout(() => setToast(''), 3200);
   };
 
   const navigate = p => {
     setSelectedProduct(null);
+    setEditingCartItem(null);
+    setEditingOrderSample(null);
+    setNotifOpen(false);
     setPage(p);
     setMobileMenu(false);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -94,16 +171,22 @@ function App() {
 
   // Cart operations
   const addToCart = (product, extra = {}) => {
-    const qty = extra.qty || 1;
+    const qty = Math.max(1, Number(extra.qty) || 1);
     const item = {
       ...product,
-      uid: 'item-' + Date.now() + '-' + Math.random().toString(36).substr(2, 4),
+      uid: 'item-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
       qty,
       ...extra
     };
-    const next = [...cart, item];
-    setCart(next);
-    notify(`Added ${qty} ${product.name} to your bag`);
+    setCart(prev => [...prev, item]);
+    notify(`Added ${qty} × ${product.name} (${item.selectedSize || item.size}) to your bag`);
+    return true;
+  };
+
+  const updateCartItem = (uid, updatedFields) => {
+    setCart(prev => prev.map(item => (item.uid === uid ? { ...item, ...updatedFields } : item)));
+    setEditingCartItem(null);
+    notify('Updated item sample & size in your bag');
     return true;
   };
 
@@ -115,8 +198,7 @@ function App() {
   const updateCartQty = (uid, delta) => {
     setCart(c => c.map(item => {
       if (item.uid !== uid) return item;
-      const newQty = Math.max(1, item.qty + delta);
-      return { ...item, qty: newQty };
+      return { ...item, qty: Math.max(1, item.qty + delta) };
     }));
   };
 
@@ -130,7 +212,8 @@ function App() {
   };
 
   const totalCartCount = cart.reduce((sum, item) => sum + (item.qty || 1), 0);
-  const cartSubtotal = cart.reduce((sum, item) => sum + (item.price * (item.qty || 1)), 0);
+  const cartSubtotal = cart.reduce((sum, item) => sum + (Number(item.price) * (item.qty || 1)), 0);
+  const unreadNotifCount = notifications.filter(n => !n.read).length;
 
   // Filtered & Sorted Products
   const filteredProducts = useMemo(() => {
@@ -139,14 +222,18 @@ function App() {
         if (p.active === false) return false;
         const matchCat = category === 'All Products' || p.cat === category;
         const q = query.toLowerCase().trim();
-        const matchQuery = !q || `${p.name} ${p.id} ${p.cat} ${p.desc || ''} ${p.specifications?.join(' ') || ''}`.toLowerCase().includes(q);
+        const matchQuery =
+          !q ||
+          `${p.name} ${p.id} ${p.cat} ${p.desc || ''} ${p.specifications?.join(' ') || ''}`
+            .toLowerCase()
+            .includes(q);
         return matchCat && matchQuery;
       })
       .sort((a, b) => {
         if (filter === 'Price: Low to High') return a.price - b.price;
         if (filter === 'Price: High to Low') return b.price - a.price;
         if (filter === 'Name: A-Z') return a.name.localeCompare(b.name);
-        return 0; // Featured
+        return 0;
       });
   }, [products, category, query, filter]);
 
@@ -217,7 +304,6 @@ function App() {
         notify(err.message);
       }
     } else {
-      // Unified Sign In (authenticates both Customer accounts and Admin accounts)
       try {
         const signedInUser = await authenticate(email, password);
         if (signedInUser) {
@@ -240,7 +326,7 @@ function App() {
     }
   };
 
-  // Place Order Handler
+  // Place Order Handler (Prices validated authoritatively inside createOrder)
   const handlePlaceOrder = e => {
     e.preventDefault();
     if (!user) {
@@ -256,7 +342,6 @@ function App() {
     const city = fd.get('city').trim();
     const method = fd.get('method');
 
-    // Validation
     if (!/^[6-9]\d{9}$/.test(phone.replace(/\D/g, ''))) {
       return notify('Please enter a valid 10-digit Indian mobile number.');
     }
@@ -267,30 +352,35 @@ function App() {
       return notify('Please provide complete delivery address.');
     }
 
-    const orderPayload = {
-      customer: user.name,
-      email: user.email,
-      phone,
-      address,
-      city,
-      pin,
-      method,
-      items: cart,
-      total: cartSubtotal,
-      shipping: 0,
-      notes: fd.get('notes')?.trim() || ''
-    };
+    try {
+      const orderPayload = {
+        customer: user.name,
+        email: user.email,
+        phone,
+        address,
+        city,
+        pin,
+        method,
+        items: cart,
+        shipping: 0,
+        notes: fd.get('notes')?.trim() || ''
+      };
 
-    const newOrder = createOrder(orderPayload, user);
-    setOrders(getOrders());
-    setCart([]);
-    setPlacedOrder(newOrder);
-    navigate('success');
+      const newOrder = createOrder(orderPayload, user);
+      setOrders(getOrders());
+      setCart([]);
+      setPlacedOrder(newOrder);
+      navigate('success');
+    } catch (err) {
+      notify(err.message);
+    }
   };
+
+  const whatsappBaseUrl = `https://wa.me/${settings.whatsappNumber || '919686999333'}`;
+  const whatsappGeneralHref = `${whatsappBaseUrl}?text=${encodeURIComponent('Hello OM PRINTS! I would like to inquire about custom photo frames & printing services.')}`;
 
   return (
     <>
-      {/* Toast Notification */}
       {toast && (
         <div className="toast-notice">
           <CheckCircle2 size={18} color="#22d3ee" />
@@ -309,8 +399,12 @@ function App() {
             <a href={`tel:${settings.phone}`}>
               <Phone size={13} /> {settings.phone}
             </a>
-            <span>•</span>
-            <span>Electronic City, Bangalore</span>
+            <a href={whatsappGeneralHref} target="_blank" rel="noopener noreferrer" style={{ color: '#4ade80' }}>
+              <MessageCircle size={13} /> WhatsApp
+            </a>
+            <a href={settings.instagramUrl || 'https://www.instagram.com/omprints.in/'} target="_blank" rel="noopener noreferrer" style={{ color: '#f472b6' }}>
+              <Instagram size={13} /> {settings.instagramHandle || '@omprints.in'}
+            </a>
           </div>
         </div>
       </div>
@@ -332,7 +426,7 @@ function App() {
             </div>
             <div className="brand-text-block">
               <span className="brand-name">OM <b>PRINTS</b></span>
-              <span className="brand-tagline">PREMIUM PRINT STUDIO</span>
+              <span className="brand-tagline">{settings.tagline || 'PERSONALISED WITH LOVE'}</span>
             </div>
           </div>
 
@@ -343,21 +437,21 @@ function App() {
             <button className={`nav-link-btn ${page === 'shop' && category === 'All Products' ? 'active' : ''}`} onClick={() => { setCategory('All Products'); navigate('shop'); }}>
               All Products
             </button>
-            <button className={`nav-link-btn ${category === 'Business Cards' ? 'active' : ''}`} onClick={() => { setCategory('Business Cards'); navigate('shop'); }}>
-              Business Cards
-            </button>
-            <button className={`nav-link-btn ${category === 'Flex & Banners' ? 'active' : ''}`} onClick={() => { setCategory('Flex & Banners'); navigate('shop'); }}>
-              Banners
-            </button>
             <button className={`nav-link-btn ${category === 'Wall Frames' ? 'active' : ''}`} onClick={() => { setCategory('Wall Frames'); navigate('shop'); }}>
               MDF Frames
             </button>
-            <button className={`nav-link-btn ${page === 'custom' ? 'active' : ''}`} onClick={() => navigate('custom')}>
-              Custom Gifts <span className="badge-tag badge-new">New</span>
+            <button className={`nav-link-btn ${category === 'Acrylic Frames' ? 'active' : ''}`} onClick={() => { setCategory('Acrylic Frames'); navigate('shop'); }}>
+              Acrylic Frames <span className="badge-tag badge-new">New</span>
+            </button>
+            <button className={`nav-link-btn ${category === 'Sunboard Cutouts' ? 'active' : ''}`} onClick={() => { setCategory('Sunboard Cutouts'); navigate('shop'); }}>
+              Sunboard Cutout
+            </button>
+            <button className={`nav-link-btn ${category === 'Business Cards' ? 'active' : ''}`} onClick={() => { setCategory('Business Cards'); navigate('shop'); }}>
+              Business Cards
             </button>
             {user?.role === 'admin' && (
               <button className="nav-link-btn" onClick={() => navigate('admin')} style={{ color: '#ec4899', fontWeight: '800' }}>
-                <LayoutDashboard size={14} /> Admin
+                <LayoutDashboard size={15} /> Admin
               </button>
             )}
           </nav>
@@ -366,6 +460,73 @@ function App() {
             <button className="action-icon-btn" onClick={() => navigate('shop')} aria-label="Search Catalog" title="Search">
               <Search size={18} />
             </button>
+
+            {user && user.role !== 'admin' && (
+              <div style={{ position: 'relative' }}>
+                <button
+                  className="action-icon-btn"
+                  onClick={() => setNotifOpen(!notifOpen)}
+                  aria-label="Notifications"
+                  title="Order Notifications"
+                >
+                  <Bell size={18} />
+                  {unreadNotifCount > 0 && (
+                    <span className="badge-count" style={{ position: 'absolute', top: '-4px', right: '-4px', background: '#ef4444', color: '#ffffff', width: '20px', height: '20px', borderRadius: '50%', fontSize: '11px', fontWeight: '800', display: 'grid', placeItems: 'center' }}>
+                      {unreadNotifCount}
+                    </span>
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <div style={{ position: 'absolute', right: 0, top: '52px', width: 'min(360px, 90vw)', background: '#ffffff', border: '1.5px solid #cbd5e1', borderRadius: '16px', boxShadow: '0 20px 35px rgba(15, 23, 42, 0.16)', zIndex: 80, padding: '16px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
+                      <b style={{ fontSize: '15px', color: '#0f172a' }}>Notifications ({unreadNotifCount} unread)</b>
+                      {unreadNotifCount > 0 && (
+                        <button
+                          style={{ fontSize: '12px', fontWeight: '700', color: '#4f46e5' }}
+                          onClick={() => setNotifications(markAllNotificationsRead(user.email))}
+                        >
+                          Mark all read
+                        </button>
+                      )}
+                    </div>
+                    {notifications.length === 0 ? (
+                      <p style={{ fontSize: '13.5px', color: '#64748b', textAlign: 'center', padding: '18px 8px' }}>
+                        No notifications yet. You will be alerted when OM Prints approves your orders.
+                      </p>
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '300px', overflowY: 'auto' }}>
+                        {notifications.map(n => (
+                          <div
+                            key={n.id}
+                            onClick={() => {
+                              setNotifications(markNotificationRead(n.id, user.email));
+                              setNotifOpen(false);
+                              navigate('account');
+                            }}
+                            style={{
+                              padding: '12px',
+                              borderRadius: '10px',
+                              cursor: 'pointer',
+                              background: n.read ? '#f8fafc' : '#ecfdf5',
+                              border: n.read ? '1px solid #e2e8f0' : '1.5px solid #6ee7b7'
+                            }}
+                          >
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                              <b style={{ fontSize: '13px', color: n.read ? '#0f172a' : '#047857' }}>{n.title}</b>
+                              {!n.read && <span style={{ width: '8px', height: '8px', borderRadius: '50%', background: '#10b981' }} />}
+                            </div>
+                            <p style={{ fontSize: '13px', color: '#334155', margin: 0 }}>{n.message}</p>
+                            <small style={{ fontSize: '11px', color: '#64748b' }}>{new Date(n.createdAt).toLocaleString('en-IN')}</small>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             <button
               className="action-icon-btn"
               onClick={() => {
@@ -377,6 +538,7 @@ function App() {
             >
               <User size={18} />
             </button>
+
             <button className="cart-pill-btn" onClick={() => navigate('cart')} aria-label="View Shopping Cart">
               <ShoppingBag size={18} />
               <span>Bag</span>
@@ -396,7 +558,7 @@ function App() {
             <div className="hero-inner">
               <div className="hero-content">
                 <div className="hero-tag">
-                  <Sparkles size={14} /> PREMIUM COMMERCIAL &amp; GIFT PRINTING
+                  <Sparkles size={14} /> PREMIUM COMMERCIAL &amp; CUSTOM PHOTO PRINTING
                 </div>
                 <h1 className="hero-title">
                   Exceptional prints.<br />
@@ -404,47 +566,46 @@ function App() {
                   Delivered on time.
                 </h1>
                 <p className="hero-description">
-                  Bangalore's trusted studio for precision business cards, architectural posters, heavy-duty outdoor flex banners, luxury packaging, and personalized MDF photo keepsakes.
+                  Bangalore's trusted printing workshop for custom MDF collage frames, crystal acrylic photo frames, sunboard cutouts, business cards, and commercial print solutions.
                 </p>
                 <div className="hero-actions">
-                  <button className="btn btn-lg btn-primary" onClick={() => navigate('shop')}>
-                    Explore Print Services <ArrowRight size={18} />
+                  <button className="btn btn-lg btn-primary" onClick={() => { setCategory('All Products'); navigate('shop'); }}>
+                    Explore All Products <ArrowRight size={18} />
                   </button>
-                  <button className="btn btn-lg btn-outline" style={{ background: 'rgba(255,255,255,0.08)', color: '#ffffff', borderColor: 'rgba(255,255,255,0.2)' }} onClick={() => navigate('custom')}>
-                    <Camera size={18} /> Customize Gift Proof
+                  <button className="btn btn-lg btn-outline" style={{ background: 'rgba(255,255,255,0.08)', color: '#ffffff', borderColor: 'rgba(255,255,255,0.22)' }} onClick={() => { setCategory('Wall Frames'); navigate('shop'); }}>
+                    <Camera size={18} /> Customize Photo Frame
                   </button>
                 </div>
                 <div className="hero-stats-row">
                   <div className="hero-stat-item">
-                    <b>24-48 Hours</b>
+                    <b>24–48 Hours</b>
                     <span>Express Dispatch</span>
                   </div>
                   <div className="hero-stat-item">
-                    <b>50,000+</b>
-                    <span>Prints Completed</span>
+                    <b>12+ Standard Sizes</b>
+                    <span>4×6 in to 20×30 in &amp; A3/A4</span>
                   </div>
                   <div className="hero-stat-item">
-                    <b>4.9 / 5.0 ★</b>
-                    <span>Verified Customer Rating</span>
+                    <b>Live Previews</b>
+                    <span>High-Res Print Preservation</span>
                   </div>
                 </div>
               </div>
 
-              {/* Hero Art Visual */}
               <div className="hero-visual-card">
                 <div className="hero-art-backdrop" />
                 <div className="hero-badge-floating">
-                  <ShieldCheck size={16} color="#10b981" /> 100% Quality Guaranteed
+                  <ShieldCheck size={16} color="#10b981" /> Print-Ready Quality Guaranteed
                 </div>
                 <div className="hero-floating-card hfc-main">
                   <img src="/products/wl-01.webp" alt="MDF Wall Frame" />
                   <div className="hfc-title">Family Tree Memories Frame</div>
-                  <div className="hfc-sub">Catalogue Ref: WL 01 · 17 × 20 in</div>
+                  <div className="hfc-sub">WL 01 · Custom Sizes Available</div>
                 </div>
                 <div className="hero-floating-card hfc-secondary">
-                  <img src="/products/biz-card.svg" alt="Velvet Business Cards" />
-                  <div className="hfc-title">Velvet Metallic Foil Cards</div>
-                  <div className="hfc-sub">450 GSM Luxury Stock</div>
+                  <img src="/products/acrylic-frame.svg" alt="Acrylic Photo Frame" />
+                  <div className="hfc-title">Crystal Acrylic Photo Frame</div>
+                  <div className="hfc-sub">8mm Cast Acrylic · HD UV Print</div>
                 </div>
               </div>
             </div>
@@ -454,62 +615,93 @@ function App() {
           <div className="trust-strip">
             <div className="trust-strip-inner">
               <div className="trust-item">
-                <div className="trust-icon-box"><Printer size={20} /></div>
+                <div className="trust-icon-box"><Printer size={22} /></div>
                 <div className="trust-text">
                   <b>High-Precision Printing</b>
-                  <p>State-of-the-art Roland &amp; Canon press</p>
+                  <p>Roland &amp; Canon archival pigment press</p>
                 </div>
               </div>
               <div className="trust-item">
-                <div className="trust-icon-box"><Layers size={20} /></div>
+                <div className="trust-icon-box"><Layers size={22} /></div>
                 <div className="trust-text">
-                  <b>Premium Substrates</b>
-                  <p>Up to 450 GSM cards &amp; heavy star flex</p>
+                  <b>MDF, Acrylic &amp; Sunboard</b>
+                  <p>Multiple sizes from 4×6 in to 20×30 in</p>
                 </div>
               </div>
               <div className="trust-item">
-                <div className="trust-icon-box"><Truck size={20} /></div>
+                <div className="trust-icon-box"><Truck size={22} /></div>
                 <div className="trust-text">
                   <b>Doorstep Dispatch</b>
                   <p>Safely packed &amp; tracked across India</p>
                 </div>
               </div>
               <div className="trust-item">
-                <div className="trust-icon-box"><Award size={20} /></div>
+                <div className="trust-icon-box"><Award size={22} /></div>
                 <div className="trust-text">
-                  <b>Prepress Proofing</b>
-                  <p>Free artwork verification before printing</p>
+                  <b>High-Res Originals Saved</b>
+                  <p>Fast previews without losing print DPI</p>
                 </div>
               </div>
             </div>
           </div>
 
+          {/* Promotional Product Videos Section (Acrylic Photo Frames & MDF Frames) */}
+          <section className="section" style={{ paddingBottom: '28px' }}>
+            <div className="section-header">
+              <div>
+                <span className="section-tag">FEATURED PRODUCT SHOWCASE</span>
+                <h2 className="section-title">Acrylic &amp; MDF Photo Frames in Motion</h2>
+                <p className="section-subtitle">Explore our signature crystal-clear acrylic prints and handcrafted MDF collage frames.</p>
+              </div>
+            </div>
+            <div className="video-showcase-grid">
+              <LazyPromoVideo
+                src="/videos/acrylic-frames.mp4"
+                poster="/videos/acrylic-frames-poster.webp"
+                badge="CRYSTAL CLARITY"
+                title="Acrylic Photo Frames"
+                subtitle="8mm diamond-polished cast acrylic with vibrant HD UV printing and chrome standoff hardware."
+                actionLabel="Shop Acrylic Frames"
+                onAction={() => { setCategory('Acrylic Frames'); navigate('shop'); }}
+              />
+              <LazyPromoVideo
+                src="/videos/mdf-frames.mp4"
+                poster="/videos/mdf-frames-poster.webp"
+                badge="HANDCRAFTED COLLAGES"
+                title="MDF Photo Frames"
+                subtitle="Custom wall and tabletop MDF frames in 12+ standard dimensions or your own custom size."
+                actionLabel="Shop MDF Frames"
+                onAction={() => { setCategory('Wall Frames'); navigate('shop'); }}
+              />
+            </div>
+          </section>
+
           {/* Shop by Category Section */}
           <section className="section">
             <div className="section-header">
               <div>
-                <span className="section-tag">COMPREHENSIVE CATALOGUE</span>
+                <span className="section-tag">COMPLETE CATALOGUE</span>
                 <h2 className="section-title">Explore Printing Categories</h2>
-                <p className="section-subtitle">Commercial collateral, corporate stationery, and custom handcrafted keepsakes.</p>
+                <p className="section-subtitle">MDF wall frames, crystal acrylic frames, sunboard cutouts, business cards &amp; keepsakes.</p>
               </div>
-              <button className="btn btn-sm btn-outline" onClick={() => navigate('shop')}>
+              <button className="btn btn-sm btn-outline" onClick={() => { setCategory('All Products'); navigate('shop'); }}>
                 View All Categories <ArrowRight size={14} />
               </button>
             </div>
             <div className="categories-grid">
               {[
-                { name: 'Business Cards', icon: '📇', desc: 'Velvet, Matte, Foil' },
-                { name: 'Brochures & Flyers', icon: '📄', desc: 'Gloss, Bi-fold, Tri-fold' },
-                { name: 'Flex & Banners', icon: '🎪', desc: 'Star flex, Vinyl, Standees' },
-                { name: 'Posters & Large Format', icon: '🎨', desc: 'Archival 300 GSM' },
-                { name: 'Packaging & Labels', icon: '📦', desc: 'Die-cut boxes, Roll labels' },
-                { name: 'Corporate Stationery', icon: '✉️', desc: 'Letterheads, Envelopes' },
-                { name: 'Invitation Cards', icon: '💌', desc: 'Royal gold foil suites' },
-                { name: 'Wall Frames', icon: '🖼️', desc: 'MDF collages & portraits' },
+                { name: 'Wall Frames', icon: '🖼️', desc: 'MDF collages & custom sizes' },
+                { name: 'Acrylic Frames', icon: '💎', desc: '8mm glass & desk blocks' },
+                { name: 'Table Frames', icon: '📸', desc: 'Desk & shelf MDF frames' },
+                { name: 'Sunboard Cutouts', icon: '🪧', desc: '5mm rigid die-cut standees' },
+                { name: 'Business Cards', icon: '📇', desc: '450 GSM velvet & foil (BIZ-01)' },
                 { name: 'Clocks', icon: '🕰️', desc: 'Custom photo timepieces' },
-                { name: 'Table Frames', icon: '📸', desc: 'Desk & shelf keepsakes' },
                 { name: 'Mugs & Bottles', icon: '☕', desc: 'Ceramic, magic, sippers' },
-                { name: 'Keychains', icon: '🔑', desc: 'MDF & engraved metal' }
+                { name: 'Keychains', icon: '🔑', desc: 'MDF & engraved metal' },
+                { name: 'Trophies', icon: '🏆', desc: 'Acrylic & gold awards' },
+                { name: 'Photo Gifts', icon: '🎁', desc: 'LED frames & keepsakes' },
+                { name: 'Brochures & Flyers', icon: '📄', desc: 'Gloss & matte tri-folds' },
+                { name: 'Flex & Banners', icon: '🎪', desc: 'Weatherproof star flex' }
               ].map(catItem => (
                 <button
                   key={catItem.name}
@@ -530,14 +722,14 @@ function App() {
               <div>
                 <span className="section-tag">POPULAR SELECTIONS</span>
                 <h2 className="section-title">Customer Favourites</h2>
-                <p className="section-subtitle">Top-rated items loved by corporate clients and families.</p>
+                <p className="section-subtitle">Click any product to select sizes, upload high-res photos, and preview your frame sample.</p>
               </div>
-              <button className="btn btn-sm btn-outline" onClick={() => navigate('shop')}>
+              <button className="btn btn-sm btn-outline" onClick={() => { setCategory('All Products'); navigate('shop'); }}>
                 Browse All Products <ArrowRight size={14} />
               </button>
             </div>
             <div className="products-grid">
-              {products.slice(0, 8).map(prod => (
+              {products.filter(p => p.active !== false).slice(0, 8).map(prod => (
                 <article className="product-card" key={prod.id}>
                   <div className="product-media-container" onClick={() => setSelectedProduct(prod)}>
                     <img src={prod.image} alt={prod.name} loading="lazy" />
@@ -554,15 +746,15 @@ function App() {
                     <span className="product-category-meta">{prod.cat} · {prod.id}</span>
                     <h3 className="product-name" onClick={() => setSelectedProduct(prod)}>{prod.name}</h3>
                     <div className="product-spec-chip">
-                      <Tag size={12} /> {prod.size || 'Standard Size'}
+                      <Tag size={13} /> {formatDimensionsDisplay(prod.size, prod.sizeCm)}
                     </div>
                     <div className="product-footer">
                       <div className="product-price-block">
                         <b>{money(prod.price)}</b>
-                        <small>Inclusive of taxes</small>
+                        <small>{prod.sizeOptions ? 'Starting price' : 'Inclusive of taxes'}</small>
                       </div>
                       <button className="btn-card-add" onClick={() => setSelectedProduct(prod)}>
-                        <Plus size={14} /> Customize
+                        <Plus size={15} /> Customize
                       </button>
                     </div>
                   </div>
@@ -571,17 +763,22 @@ function App() {
             </div>
           </section>
 
-          {/* Interactive Custom Gift Banner */}
+          {/* Direct Social & WhatsApp Contact Banner */}
           <div className="custom-cta-banner">
             <div className="cta-text-block">
               <span className="badge-tag badge-new" style={{ marginBottom: '14px', display: 'inline-block' }}>
-                ONLINE PROOFING STUDIO
+                DIRECT STORE SUPPORT
               </span>
-              <h2>Have a photo or artwork in mind?<br /><em>Let's craft something memorable.</em></h2>
-              <p>Upload your pictures, preview them directly in our precision frame slots, customize text inscriptions, and receive real-time proofs.</p>
-              <button className="btn btn-lg btn-glow-cyan" onClick={() => navigate('custom')}>
-                Start Customizing Now <ArrowRight size={18} />
-              </button>
+              <h2>Need a custom frame size or bulk quote?<br /><em>Connect with OM PRINTS directly.</em></h2>
+              <p>Message our Bangalore workshop on WhatsApp for custom MDF dimensions, or follow our Instagram for finished customer frame showcases.</p>
+              <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
+                <a href={whatsappGeneralHref} target="_blank" rel="noopener noreferrer" className="btn btn-lg" style={{ background: '#16a34a', color: '#ffffff', textDecoration: 'none' }}>
+                  <MessageCircle size={19} /> Chat on WhatsApp
+                </a>
+                <a href={settings.instagramUrl || 'https://www.instagram.com/omprints.in/'} target="_blank" rel="noopener noreferrer" className="btn btn-lg" style={{ background: 'linear-gradient(135deg, #ec4899, #8b5cf6)', color: '#ffffff', textDecoration: 'none' }}>
+                  <Instagram size={19} /> Follow on Instagram
+                </a>
+              </div>
             </div>
           </div>
         </main>
@@ -591,13 +788,12 @@ function App() {
       {page === 'shop' && (
         <main className="section">
           <div style={{ textAlign: 'center', marginBottom: '40px' }}>
-            <span className="section-tag">CATALOGUE &amp; COMMERCIAL SERVICES</span>
+            <span className="section-tag">CATALOGUE &amp; PRINTING SERVICES</span>
             <h1 className="section-title">Premium Print Solutions</h1>
-            <p className="section-subtitle">Search by product name, code, material, or filter by category.</p>
+            <p className="section-subtitle">Select any product to choose sizes, upload photos, and preview your frame sample before ordering.</p>
           </div>
 
           <div className="shop-layout">
-            {/* Sidebar Categories */}
             <aside className="shop-sidebar">
               <div className="sidebar-title">
                 <span>Categories</span>
@@ -605,7 +801,8 @@ function App() {
               </div>
               <div className="category-filter-list">
                 {CATEGORIES.map(c => {
-                  const count = c === 'All Products' ? products.length : products.filter(p => p.cat === c).length;
+                  const activeList = products.filter(p => p.active !== false);
+                  const count = c === 'All Products' ? activeList.length : activeList.filter(p => p.cat === c).length;
                   return (
                     <button
                       key={c}
@@ -620,20 +817,19 @@ function App() {
               </div>
             </aside>
 
-            {/* Products Area */}
             <div>
               <div className="shop-toolbar">
                 <div className="search-input-wrap">
                   <Search size={16} />
                   <input
-                    placeholder="Search by product name, ID, specifications..."
+                    placeholder="Search by product name, ID, dimensions, specs..."
                     value={query}
                     onChange={e => setQuery(e.target.value)}
                   />
                 </div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                  <span style={{ fontSize: '15px', color: '#475569', fontWeight: '500' }}>Showing <b>{filteredProducts.length}</b> items</span>
-                  <select className="sort-select" value={filter} onChange={e => setFilter(e.target.value)}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '15px', color: '#475569', fontWeight: '600' }}>Showing <b>{filteredProducts.length}</b> items</span>
+                  <select className="sort-select" style={{ width: 'auto', minWidth: '190px' }} value={filter} onChange={e => setFilter(e.target.value)}>
                     <option>Featured</option>
                     <option>Price: Low to High</option>
                     <option>Price: High to Low</option>
@@ -660,15 +856,15 @@ function App() {
                       <span className="product-category-meta">{prod.cat} · {prod.id}</span>
                       <h3 className="product-name" onClick={() => setSelectedProduct(prod)}>{prod.name}</h3>
                       <div className="product-spec-chip">
-                        <Tag size={12} /> {prod.size || 'Standard Size'}
+                        <Tag size={13} /> {formatDimensionsDisplay(prod.size, prod.sizeCm)}
                       </div>
                       <div className="product-footer">
                         <div className="product-price-block">
                           <b>{money(prod.price)}</b>
-                          <small>Base Price</small>
+                          <small>{prod.sizeOptions ? `${prod.sizeOptions.filter(s => s.enabled !== false).length} sizes` : 'Base Price'}</small>
                         </div>
                         <button className="btn-card-add" onClick={() => setSelectedProduct(prod)}>
-                          <Plus size={14} /> Customize
+                          <Plus size={15} /> Customize
                         </button>
                       </div>
                     </div>
@@ -679,8 +875,8 @@ function App() {
               {filteredProducts.length === 0 && (
                 <div style={{ textAlign: 'center', padding: '60px 20px', background: '#ffffff', borderRadius: '16px', border: '1.5px dashed #cbd5e1' }}>
                   <Package size={48} color="#94a3b8" style={{ margin: '0 auto 16px' }} />
-                  <h3 style={{ fontSize: '18px', fontWeight: '800', marginBottom: '8px' }}>No products match your search</h3>
-                  <p style={{ fontSize: '13px', color: '#64748b', marginBottom: '20px' }}>Try resetting your search query or selecting "All Products".</p>
+                  <h3 style={{ fontSize: '20px', fontWeight: '800', marginBottom: '8px' }}>No products match your search</h3>
+                  <p style={{ fontSize: '14.5px', color: '#64748b', marginBottom: '20px' }}>Try resetting your search query or selecting "All Products".</p>
                   <button className="btn btn-outline" onClick={() => { setCategory('All Products'); setQuery(''); }}>
                     Reset Filters
                   </button>
@@ -691,56 +887,20 @@ function App() {
         </main>
       )}
 
-      {/* ================= PAGE: CUSTOM GIFTS STUDIO ================= */}
-      {page === 'custom' && (
-        <main className="section">
-          <div style={{ textAlign: 'center', marginBottom: '36px' }}>
-            <span className="section-tag">INTERACTIVE PROOF STUDIO</span>
-            <h1 className="section-title">Design Your Custom Keepsake</h1>
-            <p className="section-subtitle">Pick a product, upload personal photos, add inscriptions, and review proofs before ordering.</p>
-          </div>
-
-          <div style={{ maxWidth: '1000px', margin: '0 auto', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '16px', padding: '24px', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
-            <div className="form-group" style={{ marginBottom: '24px' }}>
-              <label style={{ fontSize: '14px', fontWeight: '800', color: '#0f172a' }}>Select Product to Customize</label>
-              <select
-                className="form-control"
-                style={{ fontSize: '14px', fontWeight: '600' }}
-                value={customProduct}
-                onChange={e => setCustomProduct(e.target.value)}
-              >
-                {products.map(p => (
-                  <option key={p.id} value={p.id}>{p.name} ({p.id}) - {money(p.price)}</option>
-                ))}
-              </select>
-            </div>
-
-            <PhotoCustomizer
-              key={customProduct}
-              product={products.find(p => p.id === customProduct) || products[0]}
-              onAdd={addToCart}
-              onDone={() => navigate('cart')}
-              sharedPhoto={sharedPhoto}
-              onSharedPhotoChange={setSharedPhoto}
-            />
-          </div>
-        </main>
-      )}
-
       {/* ================= PAGE: CART ================= */}
       {page === 'cart' && (
         <main className="section">
           <div style={{ textAlign: 'center', marginBottom: '36px' }}>
             <span className="section-tag">YOUR SELECTION</span>
             <h1 className="section-title">Shopping Bag</h1>
-            <p className="section-subtitle">Review your customized prints and quantities before checkout.</p>
+            <p className="section-subtitle">Review your selected dimensions, uploaded frame samples, and quantities before checkout.</p>
           </div>
 
           {cart.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '64px 20px', background: '#ffffff', borderRadius: '16px', border: '1.5px dashed #cbd5e1', maxWidth: '600px', margin: '0 auto' }}>
               <ShoppingBag size={52} color="#94a3b8" style={{ margin: '0 auto 16px' }} />
               <h3 style={{ fontSize: '20px', fontWeight: '800', marginBottom: '8px' }}>Your bag is currently empty</h3>
-              <p style={{ fontSize: '14px', color: '#64748b', marginBottom: '24px' }}>Explore our commercial collateral and customized frames to start crafting.</p>
+              <p style={{ fontSize: '15px', color: '#64748b', marginBottom: '24px' }}>Explore our MDF frames, acrylic photo frames, sunboard cutouts, and commercial prints.</p>
               <button className="btn btn-primary" onClick={() => navigate('shop')}>
                 Explore Products <ArrowRight size={16} />
               </button>
@@ -750,27 +910,46 @@ function App() {
               <div className="cart-items-container">
                 {cart.map(item => (
                   <div className="cart-item-row" key={item.uid}>
-                    <img className="cart-item-thumb" src={item.image} alt={item.name} />
+                    <img
+                      className="cart-item-thumb"
+                      src={item.photos?.[0]?.thumbData || item.photos?.[0]?.previewData || item.image}
+                      alt={item.name}
+                    />
                     <div className="cart-item-info">
                       <b>{item.name}</b>
-                      <span>Code: {item.id} · Size: {item.size}</span>
-                      {item.personalName && <span>Customization: <b>"{item.personalName}"</b></span>}
-                      {item.photos?.length > 0 && (
-                        <span style={{ color: '#10b981', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: '600', marginTop: '4px' }}>
-                          <CheckCircle2 size={13} /> {item.photos.length} photo(s) attached
+                      <span style={{ color: '#3730a3', fontWeight: '700' }}>
+                        Code: {item.id} · Dimensions: {formatDimensionsDisplay(item.selectedSize || item.size, item.selectedSizeCm || item.sizeCm)}
+                      </span>
+                      {item.isCustomSizeRequest && (
+                        <span style={{ color: '#b45309', fontWeight: '700' }}>
+                          Custom Size Request: {item.customDimensions} (Owner will confirm final quote)
                         </span>
                       )}
-                      <button
-                        onClick={() => removeFromCart(item.uid)}
-                        style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: '#ef4444', fontSize: '13.5px', marginTop: '10px', fontWeight: '700' }}
-                      >
-                        <Trash2 size={15} /> Remove
-                      </button>
+                      {item.personalName && <span>Inscription: <b>"{item.personalName}"</b></span>}
+                      {item.photos?.length > 0 && (
+                        <span style={{ color: '#10b981', display: 'flex', alignItems: 'center', gap: '4px', fontWeight: '700', marginTop: '4px' }}>
+                          <CheckCircle2 size={14} /> {item.photos.length} high-res photo(s) attached
+                        </span>
+                      )}
+                      <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', marginTop: '10px' }}>
+                        <button
+                          onClick={() => setEditingCartItem(item)}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#4f46e5', fontSize: '13.5px', fontWeight: '700' }}
+                        >
+                          <Edit3 size={14} /> Edit Sample / Size
+                        </button>
+                        <button
+                          onClick={() => removeFromCart(item.uid)}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', color: '#ef4444', fontSize: '13.5px', fontWeight: '700' }}
+                        >
+                          <Trash2 size={14} /> Remove
+                        </button>
+                      </div>
                     </div>
                     <div className="cart-qty-ctrl">
-                      <button onClick={() => updateCartQty(item.uid, -1)}><Minus size={14} /></button>
+                      <button onClick={() => updateCartQty(item.uid, -1)} aria-label="Decrease quantity"><Minus size={14} /></button>
                       <b>{item.qty}</b>
-                      <button onClick={() => updateCartQty(item.uid, 1)}><Plus size={14} /></button>
+                      <button onClick={() => updateCartQty(item.uid, 1)} aria-label="Increase quantity"><Plus size={14} /></button>
                     </div>
                     <div style={{ textAlign: 'right' }}>
                       <b style={{ fontSize: '18px' }}>{money(item.price * item.qty)}</b>
@@ -779,7 +958,6 @@ function App() {
                 ))}
               </div>
 
-              {/* Order Summary */}
               <aside className="order-summary-card">
                 <h3 style={{ fontSize: '22px', fontWeight: '800', marginBottom: '18px' }}>Order Summary</h3>
                 <div className="summary-row">
@@ -803,7 +981,7 @@ function App() {
                   Proceed to Checkout <ArrowRight size={18} />
                 </button>
                 <small style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', color: '#64748b', fontSize: '13px', marginTop: '16px' }}>
-                  <ShieldCheck size={16} color="#10b981" /> 256-Bit SSL Encrypted Checkout
+                  <ShieldCheck size={16} color="#10b981" /> Trusted DB-Verified Pricing
                 </small>
               </aside>
             </div>
@@ -817,11 +995,11 @@ function App() {
           <div style={{ textAlign: 'center', marginBottom: '36px' }}>
             <span className="section-tag">FINAL STEP</span>
             <h1 className="section-title">Delivery &amp; Payment Details</h1>
-            <p className="section-subtitle">Tell us where to send your order. Our team will verify and dispatch promptly.</p>
+            <p className="section-subtitle">Tell us where to send your order. Our team will verify your uploaded samples and confirm approval.</p>
           </div>
 
           <form onSubmit={handlePlaceOrder} style={{ maxWidth: '980px', margin: '0 auto', display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '32px' }}>
-            <div style={{ background: '#ffffff', padding: '28px', borderRadius: '16px', border: '1px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
+            <div style={{ background: '#ffffff', padding: '28px', borderRadius: '16px', border: '1.5px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
               <h3 style={{ fontSize: '20px', fontWeight: '800', marginBottom: '18px', color: '#0f172a' }}>Delivery Address</h3>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
@@ -867,7 +1045,7 @@ function App() {
                   <input type="radio" name="method" value="UPI / Online payment" defaultChecked style={{ accentColor: '#4f46e5', width: '18px', height: '18px' }} />
                   <div style={{ flex: 1 }}>
                     <b style={{ fontSize: '15.5px', display: 'block' }}>UPI / Online Payment (Google Pay / PhonePe / QR)</b>
-                    <small style={{ color: '#64748b', fontSize: '13.5px' }}>Fastest processing. Receive official invoice &amp; receipt instantly.</small>
+                    <small style={{ color: '#64748b', fontSize: '13.5px' }}>Confirm payment details with OM Prints upon order approval.</small>
                   </div>
                   <Wallet size={22} color="#4f46e5" />
                 </label>
@@ -887,14 +1065,16 @@ function App() {
               </div>
             </div>
 
-            {/* Sidebar Cart Brief */}
             <aside className="order-summary-card">
               <h3 style={{ fontSize: '22px', fontWeight: '800', marginBottom: '18px' }}>Items in Order ({totalCartCount})</h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '22px' }}>
                 {cart.map(item => (
-                  <div key={item.uid} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '15px', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px' }}>
+                  <div key={item.uid} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '14.5px', borderBottom: '1px solid #f1f5f9', paddingBottom: '10px', gap: '10px' }}>
                     <div>
                       <b>{item.name}</b>
+                      <small style={{ display: 'block', color: '#3730a3', fontSize: '12.5px', fontWeight: '600' }}>
+                        {formatDimensionsDisplay(item.selectedSize || item.size, item.selectedSizeCm || item.sizeCm)}
+                      </small>
                       <small style={{ display: 'block', color: '#64748b', fontSize: '13px' }}>Qty: {item.qty} × {money(item.price)}</small>
                     </div>
                     <b>{money(item.price * item.qty)}</b>
@@ -917,13 +1097,12 @@ function App() {
             <div className="success-badge-icon">
               <CheckCircle2 size={40} />
             </div>
-            <span className="section-tag" style={{ color: '#10b981' }}>ORDER CONFIRMED</span>
+            <span className="section-tag" style={{ color: '#10b981' }}>ORDER RECEIVED</span>
             <h1 className="section-title">Thank you, {user?.name?.split(' ')[0]}!</h1>
             <p className="section-subtitle">
-              Your order has been recorded in our production system under Reference ID: <b>{placedOrder.id}</b>.
+              Your order has been placed under Reference ID: <b>{placedOrder.id}</b>. You will receive an <b>ORDER CONFIRMED!</b> notification as soon as OM Prints approves it.
             </p>
 
-            {/* Interactive Timeline */}
             <div className="tracking-timeline">
               {['Placed', 'Confirmed', 'In Production', 'Ready to Dispatch', 'Delivered'].map((step, idx) => (
                 <div className="timeline-step" key={step}>
@@ -941,7 +1120,7 @@ function App() {
                 <b style={{ color: '#4f46e5', fontSize: '16px' }}>{placedOrder.id}</b>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '14px' }}>
-                <span style={{ fontSize: '14.5px', color: '#64748b' }}>Amount Paid / Due:</span>
+                <span style={{ fontSize: '14.5px', color: '#64748b' }}>Validated Total:</span>
                 <b style={{ fontSize: '16px' }}>{money(placedOrder.total)}</b>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -950,10 +1129,19 @@ function App() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '14px', justifyContent: 'center' }}>
+            <div style={{ display: 'flex', gap: '14px', justifyContent: 'center', flexWrap: 'wrap' }}>
               <button className="btn btn-primary" onClick={() => navigate('account')}>
-                View in Account Orders <ArrowRight size={16} />
+                View Orders &amp; Notifications <ArrowRight size={16} />
               </button>
+              <a
+                href={`${whatsappBaseUrl}?text=${encodeURIComponent(`Hello OM PRINTS! I just placed order ${placedOrder.id} for ${money(placedOrder.total)}. Please confirm my samples.`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn"
+                style={{ background: '#16a34a', color: '#ffffff', textDecoration: 'none' }}
+              >
+                <MessageCircle size={16} /> Share Order on WhatsApp
+              </a>
               <button className="btn btn-outline" onClick={() => navigate('shop')}>
                 Continue Shopping
               </button>
@@ -962,13 +1150,13 @@ function App() {
         </main>
       )}
 
-      {/* ================= PAGE: CUSTOMER ACCOUNT ================= */}
+      {/* ================= PAGE: CUSTOMER ACCOUNT & NOTIFICATIONS ================= */}
       {page === 'account' && user && (
         <main className="section">
           <div style={{ textAlign: 'center', marginBottom: '36px' }}>
             <span className="section-tag">CUSTOMER PORTAL</span>
             <h1 className="section-title">Hello, {user.name}</h1>
-            <p className="section-subtitle">Manage your contact profile and track current &amp; past printing orders.</p>
+            <p className="section-subtitle">Manage your notifications, revise pending samples, and track printing orders.</p>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '32px' }}>
@@ -998,56 +1186,131 @@ function App() {
               </button>
             </div>
 
-            {/* Orders History */}
-            <div style={{ background: '#ffffff', padding: '24px', borderRadius: '16px', border: '1px solid #e2e8f0' }}>
-              <h3 style={{ fontSize: '18px', fontWeight: '800', marginBottom: '18px' }}>Your Printing Orders</h3>
+            {/* Right Column: Notifications + Orders History */}
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+              {/* In-App Notifications Inbox */}
+              <div style={{ background: '#ffffff', padding: '24px', borderRadius: '16px', border: '1.5px solid #e2e8f0' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
+                  <h3 style={{ fontSize: '18px', fontWeight: '800', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <Bell size={18} color="#4f46e5" /> Order Notifications ({unreadNotifCount} unread)
+                  </h3>
+                  {unreadNotifCount > 0 && (
+                    <button className="btn btn-sm btn-outline" onClick={() => setNotifications(markAllNotificationsRead(user.email))}>
+                      Mark All as Read
+                    </button>
+                  )}
+                </div>
 
-              <div className="table-responsive">
-                <table className="admin-table">
-                  <thead>
-                    <tr>
-                      <th>Order ID</th>
-                      <th>Date</th>
-                      <th>Items</th>
-                      <th>Total</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {orders.filter(o => o.email?.toLowerCase() === user.email?.toLowerCase()).map(order => (
-                      <tr key={order.id}>
-                        <td><b style={{ color: '#4f46e5' }}>{order.id}</b></td>
-                        <td>{new Date(order.date).toLocaleDateString('en-IN')}</td>
-                        <td>
-                          <b>{order.items?.length || 0} product(s)</b>
-                          <details style={{ marginTop: '4px', cursor: 'pointer' }}>
-                            <summary style={{ fontSize: '11px', color: '#6366f1' }}>View details</summary>
-                            <div style={{ padding: '8px 0', fontSize: '12px' }}>
-                              {order.items?.map((it, idx) => (
-                                <div key={idx}>
-                                  • {it.name} × {it.qty} {it.personalName ? `("${it.personalName}")` : ''}
-                                </div>
-                              ))}
-                            </div>
-                          </details>
-                        </td>
-                        <td><b>{money(order.total)}</b></td>
-                        <td>
-                          <span className={`status-pill status-${order.status.toLowerCase().replace(/\s+/g, '-')}`}>
-                            {order.status}
-                          </span>
-                        </td>
-                      </tr>
+                {notifications.length === 0 ? (
+                  <p style={{ fontSize: '14px', color: '#64748b' }}>
+                    No notifications yet. Approval alerts appear here when OM Prints confirms your orders.
+                  </p>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    {notifications.map(n => (
+                      <div
+                        key={n.id}
+                        style={{
+                          padding: '14px',
+                          borderRadius: '12px',
+                          background: n.read ? '#f8fafc' : '#ecfdf5',
+                          border: n.read ? '1px solid #e2e8f0' : '1.5px solid #10b981',
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: '12px',
+                          flexWrap: 'wrap'
+                        }}
+                      >
+                        <div>
+                          <b style={{ fontSize: '14.5px', color: n.read ? '#0f172a' : '#047857', display: 'block' }}>{n.title}</b>
+                          <p style={{ fontSize: '14px', color: '#334155', margin: '2px 0' }}>{n.message}</p>
+                          <small style={{ fontSize: '12px', color: '#64748b' }}>{new Date(n.createdAt).toLocaleString('en-IN')}</small>
+                        </div>
+                        {!n.read && (
+                          <button className="btn btn-sm btn-outline" onClick={() => setNotifications(markNotificationRead(n.id, user.email))}>
+                            Mark Read
+                          </button>
+                        )}
+                      </div>
                     ))}
-                    {orders.filter(o => o.email?.toLowerCase() === user.email?.toLowerCase()).length === 0 && (
+                  </div>
+                )}
+              </div>
+
+              {/* Orders History */}
+              <div style={{ background: '#ffffff', padding: '24px', borderRadius: '16px', border: '1.5px solid #e2e8f0' }}>
+                <h3 style={{ fontSize: '18px', fontWeight: '800', marginBottom: '18px' }}>Your Printing Orders &amp; Samples</h3>
+
+                <div className="table-responsive">
+                  <table className="admin-table">
+                    <thead>
                       <tr>
-                        <td colSpan="5" style={{ textAlign: 'center', padding: '32px', color: '#94a3b8' }}>
-                          You have not placed any orders yet.
-                        </td>
+                        <th>Order ID</th>
+                        <th>Date</th>
+                        <th>Items, Dimensions &amp; Samples</th>
+                        <th>Total</th>
+                        <th>Status</th>
                       </tr>
-                    )}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {orders.filter(o => o.email?.toLowerCase() === user.email?.toLowerCase()).map(order => (
+                        <tr key={order.id}>
+                          <td>
+                            <b style={{ color: '#4f46e5' }}>{order.id}</b>
+                            <div style={{ marginTop: '6px' }}>
+                              <a
+                                href={`${whatsappBaseUrl}?text=${encodeURIComponent(`Hello OM PRINTS, regarding my order ${order.id} (Status: ${order.status})...`)}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: '#16a34a', fontWeight: '700', textDecoration: 'none' }}
+                              >
+                                <MessageCircle size={13} /> WhatsApp
+                              </a>
+                            </div>
+                          </td>
+                          <td>{new Date(order.date).toLocaleDateString('en-IN')}</td>
+                          <td>
+                            {order.items?.map((it, idx) => (
+                              <div key={it.uid || idx} style={{ marginBottom: '10px', paddingBottom: '8px', borderBottom: '1px solid #f1f5f9' }}>
+                                <b>{it.name} × {it.qty}</b>
+                                <div style={{ fontSize: '12.5px', color: '#3730a3', fontWeight: '700' }}>
+                                  <Ruler size={12} style={{ display: 'inline', marginRight: '4px' }} />
+                                  {formatDimensionsDisplay(it.selectedSize || it.size, it.selectedSizeCm || it.sizeCm)}
+                                </div>
+                                {it.personalName && <div style={{ fontSize: '12.5px', color: '#475569' }}>Inscription: "{it.personalName}"</div>}
+                                {it.photos?.length > 0 && <SavedPhotos item={it} requester={user} />}
+                                {order.status === 'Pending' && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline"
+                                    style={{ marginTop: '8px' }}
+                                    onClick={() => setEditingOrderSample({ order, item: it })}
+                                  >
+                                    <Edit3 size={13} /> Revise Sample / Notes
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                          </td>
+                          <td><b>{money(order.total)}</b></td>
+                          <td>
+                            <span className={`status-pill status-${order.status.toLowerCase().replace(/\s+/g, '-')}`}>
+                              {order.status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                      {orders.filter(o => o.email?.toLowerCase() === user.email?.toLowerCase()).length === 0 && (
+                        <tr>
+                          <td colSpan="5" style={{ textAlign: 'center', padding: '32px', color: '#94a3b8' }}>
+                            You have not placed any orders yet.
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           </div>
@@ -1060,6 +1323,7 @@ function App() {
           go={navigate}
           onSignOut={() => { setUser(null); navigate('home'); notify('Signed out from Admin Portal'); }}
           actor={user}
+          onDataSync={syncAllFromDB}
         />
       )}
 
@@ -1069,12 +1333,37 @@ function App() {
           <div className="footer-brand">
             <b>OM PRINTS</b>
             <p>
-              Premium printing studio offering precision commercial marketing materials, corporate stationery suites, large format flex and architectural signage, and custom handcrafted personalized photo gifts.
+              Personalised gifts, handcrafted MDF wall frames, crystal acrylic photo frames, sunboard cutouts, business cards, and commercial print solutions in Bangalore.
             </p>
-            <div style={{ display: 'flex', gap: '10px', marginTop: '16px' }}>
-              <span style={{ padding: '6px 12px', background: 'rgba(255,255,255,0.08)', borderRadius: '20px', fontSize: '11px' }}>ISO 9001 Compliant Quality</span>
-              <span style={{ padding: '6px 12px', background: 'rgba(255,255,255,0.08)', borderRadius: '20px', fontSize: '11px' }}>Eco-Solvent Inks</span>
+            <div style={{ display: 'flex', gap: '10px', marginTop: '16px', flexWrap: 'wrap' }}>
+              <a
+                href={whatsappGeneralHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ padding: '8px 14px', background: '#16a34a', color: '#ffffff', borderRadius: '20px', fontSize: '12.5px', fontWeight: '700', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              >
+                <MessageCircle size={15} /> WhatsApp Us
+              </a>
+              <a
+                href={settings.instagramUrl || 'https://www.instagram.com/omprints.in/'}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ padding: '8px 14px', background: 'linear-gradient(135deg, #ec4899, #8b5cf6)', color: '#ffffff', borderRadius: '20px', fontSize: '12.5px', fontWeight: '700', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+              >
+                <Instagram size={15} /> {settings.instagramHandle || '@omprints.in'}
+              </a>
             </div>
+          </div>
+
+          <div className="footer-col">
+            <h4>Photo Frames &amp; Gifts</h4>
+            <ul>
+              <li><button onClick={() => { setCategory('Wall Frames'); navigate('shop'); }}>MDF Wall Frames</button></li>
+              <li><button onClick={() => { setCategory('Acrylic Frames'); navigate('shop'); }}>Acrylic Photo Frames</button></li>
+              <li><button onClick={() => { setCategory('Table Frames'); navigate('shop'); }}>Table Frames</button></li>
+              <li><button onClick={() => { setCategory('Sunboard Cutouts'); navigate('shop'); }}>Sunboard Cutouts</button></li>
+              <li><button onClick={() => { setCategory('Mugs & Bottles'); navigate('shop'); }}>Ceramic &amp; Magic Mugs</button></li>
+            </ul>
           </div>
 
           <div className="footer-col">
@@ -1084,46 +1373,46 @@ function App() {
               <li><button onClick={() => { setCategory('Brochures & Flyers'); navigate('shop'); }}>Brochures &amp; Flyers</button></li>
               <li><button onClick={() => { setCategory('Flex & Banners'); navigate('shop'); }}>Outdoor Flex Banners</button></li>
               <li><button onClick={() => { setCategory('Posters & Large Format'); navigate('shop'); }}>Fine Art Posters</button></li>
-              <li><button onClick={() => { setCategory('Packaging & Labels'); navigate('shop'); }}>Custom Packaging Boxes</button></li>
+              <li><button onClick={() => { setCategory('Packaging & Labels'); navigate('shop'); }}>Custom Packaging</button></li>
             </ul>
           </div>
 
           <div className="footer-col">
-            <h4>Personalized Gifts</h4>
-            <ul>
-              <li><button onClick={() => { setCategory('Wall Frames'); navigate('shop'); }}>MDF Wall Frames</button></li>
-              <li><button onClick={() => { setCategory('Clocks'); navigate('shop'); }}>Photo Wall Clocks</button></li>
-              <li><button onClick={() => { setCategory('Mugs & Bottles'); navigate('shop'); }}>Ceramic &amp; Magic Mugs</button></li>
-              <li><button onClick={() => { setCategory('Keychains'); navigate('shop'); }}>Custom Keychains</button></li>
-              <li><button onClick={() => navigate('custom')}>Photo Proof Customizer</button></li>
-            </ul>
-          </div>
-
-          <div className="footer-col">
-            <h4>Workshop &amp; Studio</h4>
-            <p style={{ fontSize: '12px', lineHeight: '1.7', color: '#94a3b8', marginBottom: '12px' }}>
-              Sy.No.119/3, Beside Sunshine Smart Kids School,<br />
-              Doddathoguru, Electronic City Phase-1,<br />
-              Bangalore – 560100, Karnataka, India
+            <h4>Visit Our Workshop</h4>
+            <p style={{ fontSize: '13.5px', lineHeight: '1.7', color: '#cbd5e1', marginBottom: '12px' }}>
+              {settings.address}
             </p>
-            <p style={{ fontSize: '13px', color: '#ffffff', fontWeight: '700' }}>
-              <Phone size={14} style={{ display: 'inline', marginRight: '6px', verticalAlign: 'middle' }} />
-              +91 96869 99333
+            <p style={{ fontSize: '14.5px', color: '#ffffff', fontWeight: '700' }}>
+              <Phone size={15} style={{ display: 'inline', marginRight: '6px', verticalAlign: 'middle' }} />
+              {settings.phone}
             </p>
           </div>
         </div>
 
         <div className="footer-bottom">
-          <span>© 2026 OM PRINTS. All rights reserved. Crafted for excellence.</span>
+          <span>© 2026 OM PRINTS. All rights reserved.</span>
           <div style={{ display: 'flex', gap: '16px' }}>
-            <span style={{ cursor: 'pointer' }} onClick={() => notify('OM PRINTS guarantees 100% satisfaction on print calibration.')}>Privacy &amp; Terms</span>
-            <span style={{ cursor: 'pointer' }} onClick={() => notify('GST invoices generated automatically upon order fulfillment.')}>GST Policy</span>
+            <span style={{ cursor: 'pointer' }} onClick={() => notify('OM PRINTS preserves original high-res files for print accuracy.')}>Privacy &amp; Terms</span>
             <span style={{ cursor: 'pointer' }} onClick={() => openAuthModal('admin')}>Admin Portal</span>
           </div>
         </div>
       </footer>
 
-      {/* ================= MODAL: AUTHENTICATION (SIGN IN / REGISTER / ADMIN) ================= */}
+      {/* Floating WhatsApp Support Button on Customer Pages */}
+      {page !== 'admin' && (
+        <a
+          href={whatsappGeneralHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="whatsapp-fab"
+          aria-label="Chat with OM PRINTS on WhatsApp"
+        >
+          <MessageCircle size={22} />
+          <span>WhatsApp Order Help</span>
+        </a>
+      )}
+
+      {/* ================= MODAL: AUTHENTICATION ================= */}
       {authModal && (
         <div className="modal-overlay" onClick={() => setAuthModal(false)}>
           <div className="modal-content" style={{ maxWidth: '480px' }} onClick={e => e.stopPropagation()}>
@@ -1141,7 +1430,6 @@ function App() {
               </h2>
             </div>
 
-            {/* Segmented Mode Tabs */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '6px', background: '#f1f5f9', padding: '5px', borderRadius: '12px', marginBottom: '20px' }}>
               {[
                 ['login', 'Sign In'],
@@ -1231,72 +1519,101 @@ function App() {
         </div>
       )}
 
-      {/* ================= MODAL: PRODUCT DETAIL & QUICK CUSTOMIZE ================= */}
+      {/* ================= MODAL: PRODUCT DETAIL, DYNAMIC SIZES & PHOTO CUSTOMIZER ================= */}
       {selectedProduct && (
         <div className="modal-overlay" onClick={() => setSelectedProduct(null)}>
           <div className="modal-content wide" onClick={e => e.stopPropagation()}>
-            <button className="modal-close-btn" onClick={() => setSelectedProduct(null)}><X size={18} /></button>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '32px' }}>
-              <div>
-                <img
-                  src={selectedProduct.image}
-                  alt={selectedProduct.name}
-                  style={{ width: '100%', height: '360px', objectFit: 'contain', background: '#f8fafc', borderRadius: '12px', border: '1px solid #e2e8f0', padding: '16px' }}
-                />
-                {selectedProduct.specifications && (
-                  <div style={{ marginTop: '16px', padding: '16px', background: '#f8fafc', borderRadius: '10px', border: '1.5px solid #e2e8f0' }}>
-                    <b style={{ fontSize: '14px', display: 'block', marginBottom: '10px', color: '#0f172a' }}>Product Specifications:</b>
-                    <ul style={{ paddingLeft: '18px', fontSize: '14px', color: '#475569', display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                      {selectedProduct.specifications.map((spec, i) => (
-                        <li key={i}>{spec}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
+            <button className="modal-close-btn" onClick={() => setSelectedProduct(null)} aria-label="Close"><X size={18} /></button>
 
-              <div>
-                <span className="section-tag">{selectedProduct.cat} · Code: {selectedProduct.id}</span>
-                <h2 style={{ fontSize: '28px', fontWeight: '800', margin: '8px 0 14px', color: '#0f172a' }}>{selectedProduct.name}</h2>
-                <div style={{ fontSize: '26px', fontWeight: '800', color: '#0f172a', marginBottom: '16px' }}>
-                  {money(selectedProduct.price)}
+            <div style={{ paddingRight: '40px', marginBottom: '12px' }}>
+              <span className="section-tag">{selectedProduct.cat} · Code: {selectedProduct.id}</span>
+              <h2 style={{ fontSize: '26px', fontWeight: '800', color: '#0f172a', margin: '4px 0 8px' }}>{selectedProduct.name}</h2>
+              <p style={{ fontSize: '14.5px', color: '#475569', margin: 0 }}>{selectedProduct.desc}</p>
+              {selectedProduct.specifications && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '10px' }}>
+                  {selectedProduct.specifications.map((spec, idx) => (
+                    <span key={idx} style={{ fontSize: '12px', fontWeight: '700', background: '#f1f5f9', color: '#334155', padding: '4px 10px', borderRadius: '999px' }}>
+                      {spec}
+                    </span>
+                  ))}
                 </div>
-                <p style={{ fontSize: '15px', lineHeight: '1.75', color: '#475569', marginBottom: '22px' }}>
-                  {selectedProduct.desc}
-                </p>
-
-                <div style={{ padding: '18px', background: '#eef2ff', borderRadius: '12px', marginBottom: '22px' }}>
-                  <b style={{ fontSize: '15px', color: '#4338ca', display: 'block', marginBottom: '6px' }}>
-                    ✨ Personalization &amp; Custom Proofing Available
-                  </b>
-                  <p style={{ fontSize: '13.5px', color: '#4f46e5', margin: 0 }}>
-                    Click below to open our interactive canvas proof tool, upload photos, and arrange placement.
-                  </p>
-                </div>
-
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                  <button
-                    className="btn btn-primary btn-full btn-lg"
-                    onClick={() => {
-                      setCustomProduct(selectedProduct.id);
-                      setSelectedProduct(null);
-                      navigate('custom');
-                    }}
-                  >
-                    <Camera size={18} /> Open Photo Proof Customizer
-                  </button>
-                  <button
-                    className="btn btn-outline btn-full"
-                    onClick={() => {
-                      addToCart(selectedProduct, { qty: 1 });
-                      setSelectedProduct(null);
-                    }}
-                  >
-                    <Plus size={16} /> Add to Bag Directly (Standard Print)
-                  </button>
-                </div>
-              </div>
+              )}
             </div>
+
+            <PhotoCustomizer
+              key={selectedProduct.id}
+              product={selectedProduct}
+              onAdd={addToCart}
+              onDone={() => setSelectedProduct(null)}
+              sharedPhoto={sharedPhoto}
+              onSharedPhotoChange={setSharedPhoto}
+              ownerEmail={user?.email || 'guest'}
+              whatsappNumber={settings.whatsappNumber || '919686999333'}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL: EDIT CART ITEM SAMPLE / SIZE ================= */}
+      {editingCartItem && (
+        <div className="modal-overlay" onClick={() => setEditingCartItem(null)}>
+          <div className="modal-content wide" onClick={e => e.stopPropagation()}>
+            <button className="modal-close-btn" onClick={() => setEditingCartItem(null)} aria-label="Close"><X size={18} /></button>
+            <span className="section-tag">EDIT CART SAMPLE &amp; SIZE</span>
+            <h2 style={{ fontSize: '24px', fontWeight: '800', marginBottom: '12px' }}>{editingCartItem.name}</h2>
+
+            <PhotoCustomizer
+              key={editingCartItem.uid}
+              product={products.find(p => p.id === editingCartItem.id) || editingCartItem}
+              initialState={editingCartItem}
+              submitLabel="Save Updated Sample & Size"
+              onAdd={(_, updated) => updateCartItem(editingCartItem.uid, updated)}
+              ownerEmail={user?.email || 'guest'}
+              whatsappNumber={settings.whatsappNumber || '919686999333'}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL: REVISE PENDING ORDER SAMPLE ================= */}
+      {editingOrderSample && (
+        <div className="modal-overlay" onClick={() => setEditingOrderSample(null)}>
+          <div className="modal-content wide" onClick={e => e.stopPropagation()}>
+            <button className="modal-close-btn" onClick={() => setEditingOrderSample(null)} aria-label="Close"><X size={18} /></button>
+            <span className="section-tag">REVISE ORDER SAMPLE ({editingOrderSample.order.id})</span>
+            <h2 style={{ fontSize: '24px', fontWeight: '800', marginBottom: '6px' }}>{editingOrderSample.item.name}</h2>
+            <p style={{ fontSize: '13.5px', color: '#475569', marginBottom: '12px' }}>
+              You can update photos, inscription, and notes while your order is Pending.
+            </p>
+
+            <PhotoCustomizer
+              key={editingOrderSample.item.uid}
+              product={products.find(p => p.id === editingOrderSample.item.id) || editingOrderSample.item}
+              initialState={editingOrderSample.item}
+              readOnlySize
+              submitLabel="Save Revised Sample"
+              onAdd={(_, updated) => {
+                try {
+                  const nextOrders = reviseOrderSample(
+                    editingOrderSample.order.id,
+                    editingOrderSample.item.uid,
+                    updated.photos,
+                    updated.personalName,
+                    updated.message,
+                    user
+                  );
+                  setOrders(nextOrders);
+                  setEditingOrderSample(null);
+                  notify(`Sample updated for order ${editingOrderSample.order.id}`);
+                  return true;
+                } catch (err) {
+                  notify(err.message);
+                  return false;
+                }
+              }}
+              ownerEmail={user?.email || 'guest'}
+              whatsappNumber={settings.whatsappNumber || '919686999333'}
+            />
           </div>
         </div>
       )}

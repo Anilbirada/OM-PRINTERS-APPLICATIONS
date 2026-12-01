@@ -1,5 +1,10 @@
 import React, { useRef, useState } from 'react';
-import { Upload, Plus, Minus, Check, ArrowRight, ShieldCheck, Sparkles, X, Image as ImageIcon } from 'lucide-react';
+import {
+  Upload, Plus, Minus, ArrowRight, Eye, X, Ruler, MessageCircle,
+  CheckCircle2, AlertCircle, Maximize2, Download, Sparkles
+} from 'lucide-react';
+import { processUploadFile, downloadOriginalMedia } from './mediaStore.js';
+import { formatDimensionsDisplay, convertInchesToCm } from './db.js';
 
 // Coordinates correspond to the visible photo openings in the catalogue images.
 const layouts = {
@@ -9,6 +14,12 @@ const layouts = {
   'WL 04': [[32.2, 5.2, 41.3, 58.8, 'circle']],
   'WL 05': [[49.7, 7, 7.6, 11.2, 'circle'], [58.3, 13, 7.6, 11.2, 'circle'], [64.8, 22.9, 7.6, 11.2, 'circle'], [15.1, 55.8, 10.1, 20.6], [28.7, 63.5, 10.1, 20.6], [42.1, 55.8, 10.1, 20.6], [55.5, 63.5, 10.1, 20.6], [69, 55.8, 10.1, 20.6]],
   'WL 06': [[3.2, 19.9, 21.4, 20.7], [27.6, 18.5, 35, 40.3, 'heart'], [65.3, 19.9, 22.1, 20.7], [5.4, 53.8, 26.3, 18.5, 'rotate-right'], [34.3, 62.4, 21.7, 19.6], [58.1, 53.8, 26.3, 18.5, 'rotate-left']],
+  'WL 07': [[10, 18, 24, 58, 'rounded'], [38, 18, 24, 58, 'rounded'], [66, 18, 24, 58, 'rounded']],
+  'WL 08': [[14, 15, 22, 32], [39, 15, 22, 32], [64, 15, 22, 32], [24, 52, 24, 32], [52, 52, 24, 32]],
+  'WL 09': [[18, 20, 28, 56, 'heart'], [54, 20, 28, 56, 'heart']],
+  'WL 10': [[18, 15, 64, 70]],
+  'WL 11': [[12, 14, 24, 34], [38, 14, 24, 34], [64, 14, 24, 34], [12, 52, 24, 34], [38, 52, 24, 34], [64, 52, 24, 34]],
+  'WL 12': [[16, 20, 30, 56, 'rounded'], [54, 20, 30, 56, 'rounded']],
   'WL 13': [[15.2, 9.5, 13.5, 30], [63, 9, 20, 20], [36, 27.5, 19.8, 23], [15.3, 42, 19, 26, 'hexagon'], [57, 31.7, 31.5, 37, 'hexagon'], [90, 27, 10, 23], [15.3, 71, 20, 20], [37.9, 57, 22.7, 33, 'circle'], [63, 71.8, 20, 19], [86, 57, 14, 33]],
   'WL 16': [[24.4, 26.2, 25.8, 29.7], [51.8, 26.2, 25.8, 29.7], [19, 58.4, 20.4, 23.2], [40.9, 58.4, 20.4, 23.2], [62.9, 58.4, 20.4, 23.2]],
   'WL 37': [[24.7, 18.6, 7, 10.6], [36.5, 16.9, 7.2, 10.5], [48.7, 16, 7.5, 10], [61.8, 17.2, 7.5, 10], [73.8, 19.9, 7.5, 10], [24.7, 36.5, 7.2, 10], [37.2, 37.6, 7.2, 10], [49.3, 35.2, 7.2, 10], [61.2, 37.6, 7.2, 10], [73.8, 36.5, 7.2, 10], [48.9, 54.4, 7.2, 10], [38.7, 69.8, 7.2, 9.8], [59.3, 69.8, 7.2, 9.8]],
@@ -17,6 +28,9 @@ const layouts = {
   'TL 08': [[11.7, 25, 38.3, 48, 'heart'], [53.8, 25, 38.3, 48, 'heart']],
   'TL 17': [[17.5, 3, 30, 13.6], [17.5, 17, 11, 12], [36.6, 17, 10.5, 7], [30.5, 25, 15, 20, 'diagonal'], [17.5, 47.8, 30, 15]],
   'LED-01': [[18, 0, 61, 81]],
+  'ACR-01': [[28, 19, 44, 62, 'rounded']],
+  'ACR-02': [[28, 24, 42, 52, 'rounded']],
+  'SUN-01': [[34, 16, 32, 62, 'rounded']],
   'CL 01': [[38.5, 26.4, 28.2, 40.3, 'circle']],
   'CL 02': [[39, 18, 28, 39.5, 'circle']],
   'CL 04': [[45.3, 30.2, 14.2, 23, 'circle'], [44, 1, 17, 22, 'diamond'], [36.8, 18, 10.7, 16, 'circle'], [57.4, 18, 10.7, 16, 'circle'], [23.8, 30, 15.2, 22, 'diamond'], [65, 30, 15.2, 22, 'diamond'], [36.8, 48.5, 10.7, 16, 'circle'], [57.4, 48.5, 10.7, 16, 'circle'], [44, 60, 17, 22, 'diamond']],
@@ -44,44 +58,17 @@ const catalogueWarnings = {
 };
 
 const MAX_PHOTOS = 12;
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const heart = 'polygon(50% 100%, 8% 60%, 2% 40%, 3% 22%, 12% 9%, 25% 5%, 38% 8%, 50% 20%, 62% 8%, 75% 5%, 88% 9%, 97% 22%, 98% 40%, 92% 60%)';
+const money = n => '₹' + Number(n || 0).toLocaleString('en-IN');
 
-function preparePhoto(file) {
-  return new Promise((resolve, reject) => {
-    if (!file.type.startsWith('image/')) return reject(new Error(`${file.name}: select an image file.`));
-    if (file.size > MAX_FILE_SIZE) return reject(new Error(`${file.name}: image must be 10 MB or less.`));
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error(`${file.name}: could not read this image.`));
-    reader.onload = () => {
-      const image = new Image();
-      image.onerror = () => reject(new Error(`${file.name}: this image format could not be opened.`));
-      image.onload = () => {
-        const scale = Math.min(1, 1400 / Math.max(image.width, image.height));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round(image.width * scale));
-        canvas.height = Math.max(1, Math.round(image.height * scale));
-        const context = canvas.getContext('2d');
-        if (!context) return reject(new Error('Could not prepare your photo on this device.'));
-        context.fillStyle = '#fff';
-        context.fillRect(0, 0, canvas.width, canvas.height);
-        context.drawImage(image, 0, 0, canvas.width, canvas.height);
-        resolve({ name: file.name, data: canvas.toDataURL('image/jpeg', 0.85) });
-      };
-      image.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  });
-}
-
-function Preview({ product, photos }) {
+export function Preview({ product, photos }) {
   if (product.id === 'MUG-11') {
     return (
       <div className="frame-preview">
         <img className="frame-reference" src={product.image} alt={`${product.name} mug preview`} />
         {photos[0] && (
           <div className="mug-print">
-            <img src={photos[0].data} alt="Photo on mug" />
+            <img src={photos[0].previewData || photos[0].data} alt="Photo on mug" />
           </div>
         )}
       </div>
@@ -103,7 +90,7 @@ function Preview({ product, photos }) {
               transform: shape === 'tilt' ? 'rotate(35deg)' : undefined
             }}
           >
-            <img src={photos[0].data} alt="Photo on product" />
+            <img src={photos[0].previewData || photos[0].data} alt="Photo on product" />
           </div>
         )}
       </div>
@@ -119,7 +106,7 @@ function Preview({ product, photos }) {
             className="keychain-print"
             style={{ left: `${x}%`, top: `${y}%`, width: `${width}%`, height: `${height}%` }}
           >
-            <img src={photos[0].data} alt="Photo on keychain" />
+            <img src={photos[0].previewData || photos[0].data} alt="Photo on keychain" />
           </div>
         )}
       </div>
@@ -132,14 +119,11 @@ function Preview({ product, photos }) {
         <img className="photo-reference" src={product.image} alt={`${product.name} catalogue reference`} />
         <div className="concept-grid">
           {photos.length ? (
-            photos.map((photo, index) => <img key={index} src={photo.data} alt={`Photo ${index + 1}`} />)
+            photos.map((photo, index) => <img key={index} src={photo.previewData || photo.data} alt={`Photo ${index + 1}`} />)
           ) : (
-            <div className="concept-empty">Your uploaded artwork / photos will preview here</div>
+            <div className="concept-empty">Your uploaded artwork / photos will appear here</div>
           )}
         </div>
-        <p style={{ fontSize: '11px', color: '#64748b', marginTop: '8px', textAlign: 'center' }}>
-          Interactive proof preview. Our prepress team verifies CMYK calibration &amp; resolution before production.
-        </p>
       </div>
     );
   }
@@ -175,7 +159,7 @@ function Preview({ product, photos }) {
           }}
         >
           {photos[index] ? (
-            <img src={photos[index].data} alt={`Photo ${index + 1} in frame`} />
+            <img src={photos[index].previewData || photos[index].data} alt={`Photo ${index + 1} in frame`} />
           ) : (
             <span>{index + 1}</span>
           )}
@@ -209,22 +193,66 @@ function Preview({ product, photos }) {
   );
 }
 
-export function PhotoCustomizer({ product, onAdd, onDone, sharedPhoto, onSharedPhotoChange }) {
-  const [photos, setPhotos] = useState(() => (sharedPhoto ? [sharedPhoto] : []));
-  const [personalName, setPersonalName] = useState('');
-  const [message, setMessage] = useState('');
-  const [qty, setQty] = useState(1);
+export function PhotoCustomizer({
+  product,
+  onAdd,
+  onDone,
+  sharedPhoto,
+  onSharedPhotoChange,
+  ownerEmail = 'guest',
+  whatsappNumber = '919686999333',
+  initialState = null,
+  submitLabel = null,
+  readOnlySize = false
+}) {
+  const enabledSizes = (product.sizeOptions || []).filter(s => s.enabled !== false);
+  const defaultSizeOpt =
+    enabledSizes.find(s => s.label === (initialState?.selectedSize || product.size)) ||
+    enabledSizes.find(s => s.isDefault) ||
+    enabledSizes[0] ||
+    null;
+
+  const [photos, setPhotos] = useState(() =>
+    initialState?.photos ? initialState.photos : sharedPhoto ? [sharedPhoto] : []
+  );
+  const [selectedSize, setSelectedSize] = useState(
+    initialState?.selectedSize || defaultSizeOpt?.label || product.size || 'Standard'
+  );
+  const [isCustomSizeRequest, setIsCustomSizeRequest] = useState(Boolean(initialState?.isCustomSizeRequest));
+  const [customWidth, setCustomWidth] = useState(initialState?.customWidth || '');
+  const [customHeight, setCustomHeight] = useState(initialState?.customHeight || '');
+  const [customUnit, setCustomUnit] = useState(initialState?.customUnit || 'in');
+  const [personalName, setPersonalName] = useState(initialState?.personalName || '');
+  const [message, setMessage] = useState(initialState?.message || '');
+  const [qty, setQty] = useState(initialState?.qty || 1);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [progress, setProgress] = useState({ pct: 0, text: '' });
+  const [sampleModalOpen, setSampleModalOpen] = useState(false);
   const inputRef = useRef(null);
+
   const limit =
     product.id === 'MUG-11' || prints[product.id] || keychains[product.id]
       ? 1
       : layouts[product.id]?.length || MAX_PHOTOS;
 
+  // Resolve current active size metadata & dynamic unit price
+  const activeSizeObj = enabledSizes.find(s => s.label === selectedSize);
+  const activeUnitPrice = isCustomSizeRequest
+    ? Number(product.price)
+    : activeSizeObj
+    ? Number(activeSizeObj.price)
+    : Number(product.price);
+
+  const activeDimensionsDisplay = isCustomSizeRequest
+    ? customWidth && customHeight
+      ? `${customWidth} × ${customHeight} ${customUnit} (Custom Size Request)`
+      : 'Custom Size (Enter width & height)'
+    : formatDimensionsDisplay(selectedSize, activeSizeObj?.sizeCm || product.sizeCm);
+
   const updatePhotos = next => {
     setPhotos(next);
-    onSharedPhotoChange(next[0] || null);
+    if (onSharedPhotoChange) onSharedPhotoChange(next[0] || null);
   };
 
   const upload = async event => {
@@ -237,13 +265,24 @@ export function PhotoCustomizer({ product, onAdd, onDone, sharedPhoto, onSharedP
     }
     setError('');
     setLoading(true);
+    setProgress({ pct: 5, text: 'Starting upload...' });
+
     try {
-      const prepared = await Promise.all(files.map(preparePhoto));
+      const prepared = [];
+      for (let idx = 0; idx < files.length; idx++) {
+        const file = files[idx];
+        const processed = await processUploadFile(file, ownerEmail, (filePct, stage) => {
+          const overall = Math.round(((idx + filePct / 100) / files.length) * 100);
+          setProgress({ pct: overall, text: `${file.name}: ${stage}` });
+        });
+        prepared.push(processed);
+      }
       updatePhotos([...photos, ...prepared]);
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
+      setTimeout(() => setProgress({ pct: 0, text: '' }), 900);
     }
   };
 
@@ -254,53 +293,208 @@ export function PhotoCustomizer({ product, onAdd, onDone, sharedPhoto, onSharedP
     updatePhotos(next);
   };
 
-  const addToBag = () => {
-    if (onAdd(product, { photos, personalName, message, qty })) {
-      onDone();
+  const handleConfirmAdd = () => {
+    if (isCustomSizeRequest && (!customWidth || !customHeight)) {
+      setError('Please enter both Width and Height for your custom size request, or select a standard size.');
+      return;
+    }
+    const customDimStr = isCustomSizeRequest ? `${customWidth} × ${customHeight} ${customUnit}` : '';
+    const customDimCm =
+      isCustomSizeRequest && customUnit === 'in'
+        ? `${(parseFloat(customWidth) * 2.54).toFixed(1)} × ${(parseFloat(customHeight) * 2.54).toFixed(1)} cm`
+        : isCustomSizeRequest && customUnit === 'cm'
+        ? customDimStr
+        : activeSizeObj?.sizeCm || product.sizeCm || convertInchesToCm(selectedSize);
+
+    const payload = {
+      photos,
+      personalName,
+      message,
+      qty,
+      selectedSize: isCustomSizeRequest ? `Custom: ${customDimStr}` : selectedSize,
+      selectedSizeCm: customDimCm,
+      size: isCustomSizeRequest ? `Custom: ${customDimStr}` : selectedSize,
+      sizeCm: customDimCm,
+      price: activeUnitPrice,
+      isCustomSizeRequest,
+      customDimensions: customDimStr,
+      customDimensionsCm: customDimCm,
+      customWidth,
+      customHeight,
+      customUnit
+    };
+
+    if (onAdd(product, payload)) {
+      if (onDone) onDone();
     }
   };
 
+  const whatsappCustomHref = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
+    `Hello OM PRINTS! I would like to request a custom MDF/Frame size for ${product.name} (${product.id}). Requested dimensions: ${
+      customWidth && customHeight ? `${customWidth} × ${customHeight} ${customUnit}` : 'Custom dimensions'
+    }. Please confirm availability & price.`
+  )}`;
+
   return (
     <div className="photo-customizer">
+      {/* Left: Live Frame Preview + Sample Button */}
       <section className="photo-preview-panel">
-        <h3 style={{ fontSize: '15px', fontWeight: '800', marginBottom: '12px', color: '#0f172a' }}>
-          Interactive Proof Preview
-        </h3>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '8px', flexWrap: 'wrap' }}>
+          <h3 style={{ fontSize: '16px', fontWeight: '800', color: '#0f172a', margin: 0 }}>
+            Live Frame Preview
+          </h3>
+          <button
+            type="button"
+            className="btn btn-sm btn-outline"
+            onClick={() => setSampleModalOpen(true)}
+            title="Inspect full frame sample with dimensions"
+          >
+            <Maximize2 size={14} /> View Frame Sample
+          </button>
+        </div>
+
         <Preview product={product} photos={photos} />
+
+        <div style={{ marginTop: '12px', padding: '10px 12px', background: '#eef2ff', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: '#3730a3', fontWeight: '700' }}>
+          <Ruler size={16} />
+          <span>Dimensions: {activeDimensionsDisplay}</span>
+        </div>
+
         {layouts[product.id] && (
-          <p className="photo-hint" style={{ fontSize: '11px', color: '#64748b', marginTop: '8px' }}>
-            Numbered spots indicate photo positions. Final crop is fine-tuned to perfection by OM PRINTS designers.
+          <p className="photo-hint" style={{ fontSize: '12.5px', color: '#475569', marginTop: '8px' }}>
+            Numbered openings show where your photos sit inside the frame. High-resolution originals are preserved separately for crisp printing.
           </p>
         )}
         {catalogueWarnings[product.id] && (
-          <p className="photo-hint" style={{ fontSize: '11px', color: '#b45309', marginTop: '6px' }}>
-            ⚠️ {catalogueWarnings[product.id]}
+          <p className="photo-hint" style={{ fontSize: '12.5px', color: '#b45309', marginTop: '6px' }}>
+            {catalogueWarnings[product.id]}
           </p>
         )}
       </section>
 
+      {/* Right: Size Selection, High-Res Upload, Custom Options */}
       <section className="photo-controls">
-        <h3 style={{ fontSize: '15px', fontWeight: '800', marginBottom: '8px', color: '#0f172a' }}>
-          Personalise Your Item
+        {/* Dynamic Size & Price Selector */}
+        {!readOnlySize && (enabledSizes.length > 0 || product.supportsCustomSize) && (
+          <div style={{ background: '#f8fafc', border: '1.5px solid #cbd5e1', borderRadius: '12px', padding: '16px', marginBottom: '16px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+              <b style={{ fontSize: '15px', color: '#0f172a' }}>Select Size &amp; Price</b>
+              <b style={{ fontSize: '20px', color: '#4f46e5' }}>{money(activeUnitPrice)}</b>
+            </div>
+
+            {enabledSizes.length > 0 && !isCustomSizeRequest && (
+              <div className="form-group" style={{ marginBottom: '10px' }}>
+                <label htmlFor="size-select">Available Sizes</label>
+                <select
+                  id="size-select"
+                  className="premium-select"
+                  value={selectedSize}
+                  onChange={e => setSelectedSize(e.target.value)}
+                >
+                  {enabledSizes.map(opt => (
+                    <option key={opt.label} value={opt.label}>
+                      {opt.label}{opt.sizeCm ? ` (${opt.sizeCm})` : ''} — {money(opt.price)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {product.supportsCustomSize && (
+              <div style={{ marginTop: '8px' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13.5px', fontWeight: '700', color: '#3730a3' }}>
+                  <input
+                    type="checkbox"
+                    checked={isCustomSizeRequest}
+                    onChange={e => {
+                      setIsCustomSizeRequest(e.target.checked);
+                      setError('');
+                    }}
+                    style={{ width: '16px', height: '16px', accentColor: '#4f46e5' }}
+                  />
+                  Need a different / custom frame size?
+                </label>
+
+                {isCustomSizeRequest && (
+                  <div style={{ marginTop: '12px', padding: '12px', background: '#ffffff', border: '1.5px solid #c7d2fe', borderRadius: '10px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 90px', gap: '8px', marginBottom: '10px' }}>
+                      <div>
+                        <label style={{ fontSize: '12px', fontWeight: '700', display: 'block', marginBottom: '4px' }}>Width</label>
+                        <input
+                          className="form-control"
+                          type="number"
+                          min="1"
+                          step="0.5"
+                          placeholder="e.g. 24"
+                          value={customWidth}
+                          onChange={e => setCustomWidth(e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <label style={{ fontSize: '12px', fontWeight: '700', display: 'block', marginBottom: '4px' }}>Height</label>
+                        <input
+                          className="form-control"
+                          type="number"
+                          min="1"
+                          step="0.5"
+                          placeholder="e.g. 36"
+                          value={customHeight}
+                          onChange={e => setCustomHeight(e.target.value)}
+                        />
+                      </div>
+                      <div>
+                        <label style={{ fontSize: '12px', fontWeight: '700', display: 'block', marginBottom: '4px' }}>Unit</label>
+                        <select
+                          className="premium-select"
+                          value={customUnit}
+                          onChange={e => setCustomUnit(e.target.value)}
+                        >
+                          <option value="in">in</option>
+                          <option value="cm">cm</option>
+                        </select>
+                      </div>
+                    </div>
+                    <p style={{ fontSize: '12px', color: '#475569', marginBottom: '10px' }}>
+                      Custom dimensions are saved with your order for store review, or contact the owner directly for instant custom-size pricing:
+                    </p>
+                    <a
+                      href={whatsappCustomHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="btn btn-sm btn-full"
+                      style={{ background: '#16a34a', color: '#ffffff', textDecoration: 'none' }}
+                    >
+                      <MessageCircle size={15} /> Contact Owner on WhatsApp (+91 96869 99333)
+                    </a>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Photo Upload & Progress */}
+        <h3 style={{ fontSize: '16px', fontWeight: '800', marginBottom: '6px', color: '#0f172a' }}>
+          Upload Photos ({photos.length}/{limit})
         </h3>
-        <p style={{ fontSize: '12px', color: '#64748b' }}>
+        <p style={{ fontSize: '13.5px', color: '#475569', marginBottom: '10px' }}>
           {limit === 1
-            ? 'Upload your photo / high-res artwork to preview on this product.'
-            : `Upload up to ${limit} photos. Use arrows to re-order frame placements.`}
+            ? 'Upload one high-resolution photo to preview it directly on this product.'
+            : `Upload up to ${limit} photos. Use arrows to arrange slot placement.`}
         </p>
 
         <input
           ref={inputRef}
           className="photo-input"
           type="file"
-          accept="image/*"
-          multiple
+          accept="image/jpeg,image/png,image/webp,image/gif"
+          multiple={limit > 1}
           onChange={upload}
           disabled={loading}
           style={{ display: 'none' }}
         />
 
-        <div style={{ margin: '12px 0' }}>
+        <div style={{ marginBottom: '12px' }}>
           <button
             type="button"
             className="btn btn-outline btn-full"
@@ -308,23 +502,49 @@ export function PhotoCustomizer({ product, onAdd, onDone, sharedPhoto, onSharedP
             disabled={loading || photos.length >= limit}
           >
             <Upload size={16} />
-            {loading ? 'Processing Images...' : photos.length >= limit ? `Maximum ${limit} Photos Reached` : 'Upload Photos / Artwork'}
+            {loading
+              ? 'Optimizing Preview...'
+              : photos.length >= limit
+              ? `Maximum ${limit} Photo${limit === 1 ? '' : 's'} Uploaded`
+              : 'Select & Upload Photos'}
           </button>
-          <small style={{ display: 'block', fontSize: '10.5px', color: '#94a3b8', marginTop: '6px' }}>
-            Supports JPG, PNG, WEBP up to 10 MB each. High-DPI canvas calibrated.
+          <small style={{ display: 'block', fontSize: '12px', color: '#64748b', marginTop: '6px' }}>
+            Original full-resolution images (up to 25 MB each) are preserved for printing; fast compressed previews are generated for smooth framing.
           </small>
         </div>
 
-        {error && <p className="photo-error" style={{ color: '#ef4444', fontSize: '12px', fontWeight: '600' }}>{error}</p>}
+        {/* Upload Progress Indicator */}
+        {(loading || progress.pct > 0) && (
+          <div style={{ marginBottom: '14px', padding: '10px 12px', background: '#eef2ff', borderRadius: '8px', border: '1px solid #c7d2fe' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', fontWeight: '700', color: '#3730a3', marginBottom: '6px' }}>
+              <span>{progress.text || 'Processing...'}</span>
+              <span>{progress.pct}%</span>
+            </div>
+            <div style={{ width: '100%', height: '8px', background: '#e0e7ff', borderRadius: '999px', overflow: 'hidden' }}>
+              <div style={{ width: `${progress.pct}%`, height: '100%', background: 'linear-gradient(90deg, #4f46e5, #06b6d4)', transition: 'width 0.2s ease' }} />
+            </div>
+          </div>
+        )}
 
+        {error && (
+          <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: '8px', color: '#b91c1c', background: '#fef2f2', border: '1px solid #fecaca', padding: '10px 12px', borderRadius: '8px', fontSize: '13px', fontWeight: '600', marginBottom: '12px' }}>
+            <AlertCircle size={16} style={{ flexShrink: 0 }} />
+            <span>{error}</span>
+          </div>
+        )}
+
+        {/* Uploaded Photos Thumbnail List */}
         {photos.length > 0 && (
-          <div className="photo-list" style={{ maxHeight: '180px', overflowY: 'auto', marginBottom: '14px' }}>
+          <div className="photo-list" style={{ maxHeight: '190px', overflowY: 'auto', marginBottom: '14px' }}>
             {photos.map((photo, index) => (
-              <div className="photo-list-item" key={`${photo.name}-${index}`}>
-                <img src={photo.data} alt={`Uploaded ${index + 1}`} />
+              <div className="photo-list-item" key={`${photo.fingerprint || photo.name}-${index}`}>
+                <img src={photo.thumbData || photo.previewData || photo.data} alt={`Uploaded ${index + 1}`} />
                 <span>
                   <b>Slot #{index + 1}</b>
-                  <small>{photo.name}</small>
+                  <small>
+                    {photo.name}
+                    {photo.width && photo.height ? ` (${photo.width}×${photo.height}px)` : ''}
+                  </small>
                 </span>
                 <div className="photo-actions">
                   <button type="button" onClick={() => move(index, -1)} disabled={loading || index === 0} title="Move earlier">↑</button>
@@ -337,68 +557,113 @@ export function PhotoCustomizer({ product, onAdd, onDone, sharedPhoto, onSharedP
         )}
 
         <div className="form-group" style={{ marginBottom: '10px' }}>
-          <label style={{ fontSize: '12px', fontWeight: '700' }}>Custom Inscription or Name (optional)</label>
+          <label>Name or Dedication Note (optional)</label>
           <input
             className="form-control"
             value={personalName}
             onChange={event => setPersonalName(event.target.value)}
-            placeholder="e.g. The Sharma Family, Happy 25th Anniversary"
+            placeholder="e.g. Happy Anniversary Mom & Dad"
           />
         </div>
 
         <div className="form-group" style={{ marginBottom: '14px' }}>
-          <label style={{ fontSize: '12px', fontWeight: '700' }}>Special Printing Instructions (optional)</label>
+          <label>Design / Cropping Notes (optional)</label>
           <textarea
             className="form-control"
             value={message}
             onChange={event => setMessage(event.target.value)}
-            placeholder="Any specific crop preferences, font choices, or delivery requirements..."
+            placeholder="Any specific crop or layout preferences for our print designer..."
             rows="2"
           />
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-          <span style={{ fontSize: '12.5px', fontWeight: '700' }}>Quantity:</span>
+          <div>
+            <span style={{ fontSize: '14px', fontWeight: '700', display: 'block' }}>Quantity</span>
+            <small style={{ fontSize: '12.5px', color: '#475569' }}>
+              Line Total: <b style={{ color: '#0f172a' }}>{money(activeUnitPrice * qty)}</b>
+            </small>
+          </div>
           <div className="cart-qty-ctrl">
-            <button type="button" onClick={() => setQty(Math.max(1, qty - 1))}><Minus size={14} /></button>
+            <button type="button" onClick={() => setQty(Math.max(1, qty - 1))} aria-label="Decrease quantity"><Minus size={15} /></button>
             <b>{qty}</b>
-            <button type="button" onClick={() => setQty(qty + 1)}><Plus size={14} /></button>
+            <button type="button" onClick={() => setQty(qty + 1)} aria-label="Increase quantity"><Plus size={15} /></button>
           </div>
         </div>
 
         <button
           type="button"
-          className="btn btn-primary btn-full"
-          onClick={addToBag}
+          className="btn btn-primary btn-full btn-lg"
+          onClick={handleConfirmAdd}
           disabled={loading}
         >
-          {photos.length ? `Add ${qty} Personalised Item(s) to Bag` : `Add ${qty} to Bag Without Photos`}
-          <ArrowRight size={16} />
+          {submitLabel
+            ? submitLabel
+            : photos.length
+            ? `Add ${qty} Custom Item(s) to Bag — ${money(activeUnitPrice * qty)}`
+            : `Add ${qty} to Bag — ${money(activeUnitPrice * qty)}`}
+          <ArrowRight size={18} />
         </button>
       </section>
+
+      {/* Customer Frame Sample Preview Modal */}
+      {sampleModalOpen && (
+        <div className="modal-overlay" onClick={() => setSampleModalOpen(false)}>
+          <div className="modal-content" style={{ maxWidth: '640px' }} onClick={e => e.stopPropagation()}>
+            <button className="modal-close-btn" onClick={() => setSampleModalOpen(false)} aria-label="Close sample preview">
+              <X size={18} />
+            </button>
+            <span className="section-tag">FRAME SAMPLE PREVIEW</span>
+            <h3 style={{ fontSize: '22px', fontWeight: '800', marginBottom: '6px' }}>{product.name}</h3>
+            <p style={{ fontSize: '14px', color: '#475569', marginBottom: '16px' }}>
+              Dimensions: <b>{activeDimensionsDisplay}</b> · Price: <b>{money(activeUnitPrice)}</b>
+            </p>
+            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '12px', border: '1.5px solid #cbd5e1', marginBottom: '16px' }}>
+              <Preview product={product} photos={photos} />
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+              <span style={{ fontSize: '13px', color: '#475569' }}>
+                {photos.length} photo(s) placed · High-res original ready for print
+              </span>
+              <button type="button" className="btn btn-primary" onClick={() => setSampleModalOpen(false)}>
+                Done Inspecting
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-export function SavedPhotos({ item }) {
+export function SavedPhotos({ item, requester = null }) {
   if (!item.photos || item.photos.length === 0) return null;
+  const dimsText = formatDimensionsDisplay(item.selectedSize || item.size, item.selectedSizeCm || item.sizeCm);
+
   return (
-    <div className="saved-photos" style={{ marginTop: '8px' }}>
-      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+    <div className="saved-photos" style={{ marginTop: '10px', padding: '12px', background: '#f8fafc', borderRadius: '10px', border: '1px solid #cbd5e1' }}>
+      <div style={{ fontSize: '12.5px', fontWeight: '700', color: '#3730a3', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <Ruler size={14} /> Sample Dimensions: {dimsText}
+      </div>
+      <div style={{ marginBottom: '10px', maxWidth: '300px' }}>
+        <Preview product={item} photos={item.photos} />
+      </div>
+      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
         {item.photos.map((photo, index) => (
-          <div key={index} style={{ position: 'relative' }}>
+          <div key={index} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
             <img
-              src={photo.data}
+              src={photo.thumbData || photo.previewData || photo.data}
               alt={`Attached ${index + 1}`}
-              style={{ width: '54px', height: '54px', objectFit: 'cover', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+              style={{ width: '58px', height: '58px', objectFit: 'cover', borderRadius: '6px', border: '1px solid #cbd5e1' }}
             />
-            <a
-              href={photo.data}
-              download={photo.name || `photo-${index + 1}.jpg`}
-              style={{ display: 'block', fontSize: '10px', color: '#4f46e5', textAlign: 'center', marginTop: '2px' }}
+            <button
+              type="button"
+              onClick={() => downloadOriginalMedia(photo, requester)}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11.5px', fontWeight: '700', color: '#4f46e5', padding: '3px 6px', background: '#eef2ff', borderRadius: '5px' }}
+              title="Download original full-resolution print file"
             >
-              Download
-            </a>
+              <Download size={12} /> Original #{index + 1}
+            </button>
           </div>
         ))}
       </div>
