@@ -998,7 +998,7 @@ function App() {
             <p className="section-subtitle">Tell us where to send your order. Our team will verify your uploaded samples and confirm approval.</p>
           </div>
 
-          <form onSubmit={handlePlaceOrder} style={{ maxWidth: '980px', margin: '0 auto', display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '32px' }}>
+          <form onSubmit={handlePlaceOrder} className="checkout-grid">
             <div style={{ background: '#ffffff', padding: '28px', borderRadius: '16px', border: '1.5px solid #e2e8f0', boxShadow: '0 4px 6px -1px rgba(0,0,0,0.05)' }}>
               <h3 style={{ fontSize: '20px', fontWeight: '800', marginBottom: '18px', color: '#0f172a' }}>Delivery Address</h3>
 
@@ -1159,7 +1159,7 @@ function App() {
             <p className="section-subtitle">Manage your notifications, revise pending samples, and track printing orders.</p>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '32px' }}>
+          <div className="account-grid">
             {/* Profile Card */}
             <div style={{ background: '#ffffff', padding: '28px', borderRadius: '16px', border: '1.5px solid #e2e8f0', height: 'fit-content' }}>
               <div style={{ width: '72px', height: '72px', borderRadius: '50%', background: 'linear-gradient(135deg, #4f46e5, #06b6d4)', display: 'grid', placeItems: 'center', color: '#ffffff', fontSize: '28px', fontWeight: '800', margin: '0 auto 16px' }}>

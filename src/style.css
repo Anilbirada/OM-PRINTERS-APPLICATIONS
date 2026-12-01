@@ -76,6 +76,7 @@ body {
   flex-direction: column;
   font-size: 1rem;
   line-height: 1.6;
+  overflow-x: clip;
 }
 
 #root {
@@ -1216,11 +1217,27 @@ textarea.form-control {
   resize: vertical;
 }
 
-/* Cart & Checkout Layout */
+/* Cart, Checkout & Account Responsive Grids */
 .cart-layout {
   display: grid;
   grid-template-columns: 1fr 400px;
   gap: 36px;
+  align-items: start;
+}
+
+.checkout-grid {
+  max-width: 980px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1.2fr 0.8fr;
+  gap: 32px;
+  align-items: start;
+}
+
+.account-grid {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 32px;
   align-items: start;
 }
 
@@ -1686,19 +1703,64 @@ table.admin-table tr:hover td {
     font-size: 15px;
   }
   .top-bar-inner {
-    padding: 8px 16px;
-    font-size: 12.5px;
+    padding: 8px 12px;
+    font-size: 12px;
     justify-content: center;
+  }
+  .announcement-text {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.4;
+    font-size: 12px;
   }
   .top-bar-contact {
     display: none;
   }
 
   .navbar-inner {
-    padding: 12px 16px;
+    padding: 10px 12px;
+    gap: 8px;
   }
   .hamburger-btn {
     display: grid;
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+  }
+  .nav-brand {
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+  .brand-logo-wrap {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+  }
+  .brand-name {
+    font-size: 18px;
+    white-space: nowrap;
+  }
+  .brand-tagline {
+    font-size: 8.5px;
+    letter-spacing: 1px;
+    white-space: nowrap;
+  }
+  .nav-actions {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .action-icon-btn {
+    width: 38px;
+    height: 38px;
+  }
+  .cart-pill-btn {
+    padding: 8px 12px;
+    font-size: 13px;
+    gap: 6px;
+  }
+  .cart-pill-btn > span:first-of-type {
+    display: none;
   }
   .nav-links {
     position: fixed;
@@ -1778,7 +1840,9 @@ table.admin-table tr:hover td {
     position: static;
   }
 
-  .cart-layout {
+  .cart-layout,
+  .checkout-grid,
+  .account-grid {
     grid-template-columns: 1fr;
   }
   .cart-item-row {
