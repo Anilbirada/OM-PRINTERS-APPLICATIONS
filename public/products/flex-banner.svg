@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090d16"/>
+      <stop offset="100%" stop-color="#161f38"/>
+    </linearGradient>
+    <linearGradient id="bannerBg" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#4f46e5"/>
+      <stop offset="50%" stop-color="#06b6d4"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+    <filter id="shadow">
+      <feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#000" flood-opacity="0.6"/>
+    </filter>
+  </defs>
+  <rect width="600" height="450" fill="url(#bg)"/>
+  
+  <!-- Stand Framework -->
+  <g stroke="#475569" stroke-width="6" stroke-linecap="round">
+    <line x1="70" y1="110" x2="70" y2="390"/>
+    <line x1="530" y1="110" x2="530" y2="390"/>
+    <line x1="40" y1="390" x2="100" y2="390"/>
+    <line x1="500" y1="390" x2="560" y2="390"/>
+  </g>
+  
+  <!-- Hanging Banners with Eyelets -->
+  <g transform="translate(85, 120)" filter="url(#shadow)">
+    <rect width="430" height="230" rx="4" fill="url(#bannerBg)"/>
+    <rect x="12" y="12" width="406" height="206" rx="2" fill="none" stroke="#ffffff" stroke-dasharray="8 6" stroke-width="2" opacity="0.6"/>
+    
+    <!-- Headline & Content -->
+    <text x="215" y="80" text-anchor="middle" font-family="'Segoe UI', Roboto, sans-serif" font-weight="900" font-size="32" fill="#ffffff" letter-spacing="1">GRAND OPENING &amp; SALE</text>
+    <rect x="100" y="105" width="230" height="38" rx="19" fill="#ffffff"/>
+    <text x="215" y="130" text-anchor="middle" font-family="'Segoe UI', Roboto, sans-serif" font-weight="900" font-size="18" fill="#1e1b4b">UP TO 50% OFF TODAY</text>
+    <text x="215" y="175" text-anchor="middle" font-family="'Segoe UI', Roboto, sans-serif" font-weight="700" font-size="14" fill="#ffffff">OM PRINTS · HIGH RESOLUTION OUTDOOR FLEX</text>
+    <text x="215" y="195" text-anchor="middle" font-family="'Segoe UI', Roboto, sans-serif" font-weight="600" font-size="11" fill="#ecfeff">Weatherproof UV Resistant Inks · Fast 24H Turnaround</text>
+    
+    <!-- Metal Eyelets -->
+    <circle cx="16" cy="16" r="6" fill="#cbd5e1" stroke="#334155" stroke-width="2"/>
+    <circle cx="414" cy="16" r="6" fill="#cbd5e1" stroke="#334155" stroke-width="2"/>
+    <circle cx="16" cy="214" r="6" fill="#cbd5e1" stroke="#334155" stroke-width="2"/>
+    <circle cx="414" cy="214" r="6" fill="#cbd5e1" stroke="#334155" stroke-width="2"/>
+    <circle cx="215" cy="16" r="6" fill="#cbd5e1" stroke="#334155" stroke-width="2"/>
+    <circle cx="215" cy="214" r="6" fill="#cbd5e1" stroke="#334155" stroke-width="2"/>
+  </g>
+
+  <!-- Badge -->
+  <rect x="350" y="30" width="195" height="34" rx="17" fill="#0f172a" stroke="#06b6d4" stroke-width="1.5"/>
+  <text x="447" y="52" text-anchor="middle" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#22d3ee">🎪 WEATHERPROOF FLEX</text>
+</svg>

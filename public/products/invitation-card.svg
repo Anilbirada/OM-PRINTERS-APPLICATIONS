@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 450" width="100%" height="100%">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#120c1f"/>
+      <stop offset="100%" stop-color="#241438"/>
+    </linearGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffe8a3"/>
+      <stop offset="50%" stop-color="#d4af37"/>
+      <stop offset="100%" stop-color="#997300"/>
+    </linearGradient>
+    <filter id="shadow">
+      <feDropShadow dx="0" dy="18" stdDeviation="16" flood-color="#000" flood-opacity="0.6"/>
+    </filter>
+  </defs>
+  <rect width="600" height="450" fill="url(#bg)"/>
+  
+  <!-- Luxury Invitation Card -->
+  <g transform="translate(170, 60)" filter="url(#shadow)">
+    <!-- Deep Maroon/Burgundy Textured Card -->
+    <rect width="260" height="340" rx="14" fill="#2d0a1e" stroke="url(#goldGrad)" stroke-width="2"/>
+    <rect x="14" y="14" width="232" height="312" rx="10" fill="none" stroke="url(#goldGrad)" stroke-width="1" stroke-dasharray="6 3"/>
+    
+    <!-- Gold Foil Monogram -->
+    <circle cx="130" cy="70" r="28" fill="none" stroke="url(#goldGrad)" stroke-width="1.5"/>
+    <text x="130" y="78" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="20" fill="url(#goldGrad)">S &amp; R</text>
+    
+    <!-- Invitation Text -->
+    <text x="130" y="130" text-anchor="middle" font-family="'Playfair Display', Georgia, serif" font-size="12" letter-spacing="3" fill="#fce7f3">TOGETHER WITH THEIR FAMILIES</text>
+    <text x="130" y="165" text-anchor="middle" font-family="'Playfair Display', Georgia, serif" font-weight="bold" font-size="24" fill="url(#goldGrad)">SAMANTHA</text>
+    <text x="130" y="185" text-anchor="middle" font-family="Georgia, serif" font-style="italic" font-size="15" fill="#f472b6">&amp;</text>
+    <text x="130" y="215" text-anchor="middle" font-family="'Playfair Display', Georgia, serif" font-weight="bold" font-size="24" fill="url(#goldGrad)">ROHAN</text>
+    
+    <line x1="60" y1="235" x2="200" y2="235" stroke="url(#goldGrad)" stroke-width="1"/>
+    
+    <text x="130" y="260" text-anchor="middle" font-family="'Segoe UI', sans-serif" font-size="10" letter-spacing="2" fill="#fed7aa">CORDIALLY INVITE YOU</text>
+    <text x="130" y="280" text-anchor="middle" font-family="'Segoe UI', sans-serif" font-weight="600" font-size="9" fill="#ffffff">DECEMBER 18, 2026</text>
+    <text x="130" y="295" text-anchor="middle" font-family="'Segoe UI', sans-serif" font-size="8" fill="#e2e8f0">THE GRAND PALACE · BANGALORE</text>
+  </g>
+
+  <!-- Badge -->
+  <rect x="350" y="25" width="200" height="34" rx="17" fill="#2d0a1e" stroke="url(#goldGrad)" stroke-width="1.5"/>
+  <text x="450" y="47" text-anchor="middle" font-family="'Segoe UI', sans-serif" font-size="11" font-weight="700" fill="#fde047">✨ GOLD FOIL INVITATION</text>
+</svg>
