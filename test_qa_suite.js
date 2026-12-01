@@ -61,6 +61,20 @@ async function runTestSuite() {
   const adminRejectNonAdminRole = await authenticate('admin@omprints.in', 'OmPrints@123', 'customer');
   assert(adminRejectNonAdminRole === null, 'Admin cannot sign in under customer role check');
 
+  const unifiedAdminAuth = await authenticate('admin@omprints.in', 'OmPrints@123');
+  assert(unifiedAdminAuth && unifiedAdminAuth.role === 'admin', 'Unified login routes admin@omprints.in to admin role');
+
+  const seededCustomerAuth = await authenticate('customer@omprints.in', 'Customer@123', 'customer');
+  assert(seededCustomerAuth && seededCustomerAuth.role === 'customer', 'Default seeded customer signs in cleanly');
+
+  let blockedAdminReg = false;
+  try {
+    await createAccount({ name: 'Fake Admin', email: 'admin@omprints.in', password: 'Password123' });
+  } catch {
+    blockedAdminReg = true;
+  }
+  assert(blockedAdminReg === true, 'Cannot register a duplicate/admin account using admin@omprints.in');
+
   const newCustomer = await createAccount({
     name: 'Anil Test User',
     email: 'anil.test@example.com',

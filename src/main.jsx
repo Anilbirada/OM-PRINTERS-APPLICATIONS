@@ -6,7 +6,7 @@ import {
   LayoutDashboard, ShoppingCart, Users, Boxes, BarChart3, Settings,
   LogOut, ChevronDown, CheckCircle2, Clock, MapPin, Phone, Mail,
   Sparkles, Image as ImageIcon, X, Download, Filter, Wallet,
-  ClipboardList, Tag, Eye, RefreshCw, AlertCircle, ArrowUpRight,
+  ClipboardList, Tag, Eye, EyeOff, RefreshCw, AlertCircle, ArrowUpRight,
   Printer, Layers, Award, FileText, Check
 } from 'lucide-react';
 import './style.css';
@@ -64,6 +64,8 @@ function App() {
   const [sharedPhoto, setSharedPhoto] = useState(null);
   const [authModal, setAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState('login'); // 'login' | 'register' | 'admin'
+  const [authError, setAuthError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [toast, setToast] = useState('');
   const [placedOrder, setPlacedOrder] = useState(null);
 
@@ -149,13 +151,30 @@ function App() {
   }, [products, category, query, filter]);
 
   // Authentication Handlers
+  const openAuthModal = (mode = 'login') => {
+    setAuthMode(mode);
+    setAuthError('');
+    setShowPassword(false);
+    setAuthModal(true);
+  };
+
+  const switchAuthMode = mode => {
+    setAuthMode(mode);
+    setAuthError('');
+    setShowPassword(false);
+  };
+
   const handleAuthSubmit = async e => {
     e.preventDefault();
+    setAuthError('');
     const fd = new FormData(e.currentTarget);
     const email = fd.get('email').trim().toLowerCase();
     const password = fd.get('password');
 
-    if (!email || !password) return notify('Please enter email and password');
+    if (!email || !password) {
+      setAuthError('Please enter both email address and password.');
+      return;
+    }
 
     if (authMode === 'admin') {
       try {
@@ -166,36 +185,56 @@ function App() {
           navigate('admin');
           notify('Welcome to OM PRINTS Admin Portal');
         } else {
+          setAuthError('Invalid administrator email or password.');
           notify('Invalid administrator credentials');
         }
       } catch (err) {
+        setAuthError(err.message);
         notify(err.message);
       }
     } else if (authMode === 'register') {
       const name = fd.get('name')?.trim();
       const phone = fd.get('phone')?.trim();
-      if (!name) return notify('Please enter your full name');
-      if (password.length < 6) return notify('Password must be at least 6 characters');
+      if (!name) {
+        setAuthError('Please enter your full name.');
+        return;
+      }
+      if (!/^[6-9]\d{9}$/.test((phone || '').replace(/\D/g, ''))) {
+        setAuthError('Please enter a valid 10-digit Indian mobile number.');
+        return;
+      }
+      if (password.length < 6) {
+        setAuthError('Password must be at least 6 characters.');
+        return;
+      }
       try {
         const newAcc = await createAccount({ name, email, phone, password });
         setUser({ name: newAcc.name, email: newAcc.email, role: 'customer', phone: newAcc.phone });
         setAuthModal(false);
         notify(`Account created! Welcome, ${name.split(' ')[0]}`);
       } catch (err) {
+        setAuthError(err.message);
         notify(err.message);
       }
     } else {
-      // Customer Login
+      // Unified Sign In (authenticates both Customer accounts and Admin accounts)
       try {
-        const customerUser = await authenticate(email, password, 'customer');
-        if (customerUser) {
-          setUser(customerUser);
+        const signedInUser = await authenticate(email, password);
+        if (signedInUser) {
+          setUser(signedInUser);
           setAuthModal(false);
-          notify(`Welcome back, ${customerUser.name.split(' ')[0]}!`);
+          if (signedInUser.role === 'admin') {
+            navigate('admin');
+            notify('Welcome to OM PRINTS Admin Portal');
+          } else {
+            notify(`Welcome back, ${signedInUser.name.split(' ')[0]}!`);
+          }
         } else {
+          setAuthError('Invalid email or password. New customer? Switch to "Register" tab above.');
           notify('Invalid email or password');
         }
       } catch (err) {
+        setAuthError(err.message);
         notify(err.message);
       }
     }
@@ -205,8 +244,7 @@ function App() {
   const handlePlaceOrder = e => {
     e.preventDefault();
     if (!user) {
-      setAuthModal(true);
-      setAuthMode('login');
+      openAuthModal('login');
       return notify('Please sign in or register to place your order.');
     }
     if (cart.length === 0) return notify('Your bag is empty.');
@@ -332,7 +370,7 @@ function App() {
               className="action-icon-btn"
               onClick={() => {
                 if (user) navigate(user.role === 'admin' ? 'admin' : 'account');
-                else { setAuthModal(true); setAuthMode('login'); }
+                else openAuthModal('login');
               }}
               aria-label="User Account"
               title={user ? user.name : 'Sign In'}
@@ -1080,7 +1118,7 @@ function App() {
           <div style={{ display: 'flex', gap: '16px' }}>
             <span style={{ cursor: 'pointer' }} onClick={() => notify('OM PRINTS guarantees 100% satisfaction on print calibration.')}>Privacy &amp; Terms</span>
             <span style={{ cursor: 'pointer' }} onClick={() => notify('GST invoices generated automatically upon order fulfillment.')}>GST Policy</span>
-            <span style={{ cursor: 'pointer' }} onClick={() => { setAuthModal(true); setAuthMode('admin'); }}>Admin Portal</span>
+            <span style={{ cursor: 'pointer' }} onClick={() => openAuthModal('admin')}>Admin Portal</span>
           </div>
         </div>
       </footer>
@@ -1088,22 +1126,55 @@ function App() {
       {/* ================= MODAL: AUTHENTICATION (SIGN IN / REGISTER / ADMIN) ================= */}
       {authModal && (
         <div className="modal-overlay" onClick={() => setAuthModal(false)}>
-          <div className="modal-content" style={{ maxWidth: '440px' }} onClick={e => e.stopPropagation()}>
-            <button className="modal-close-btn" onClick={() => setAuthModal(false)}><X size={18} /></button>
+          <div className="modal-content" style={{ maxWidth: '480px' }} onClick={e => e.stopPropagation()}>
+            <button className="modal-close-btn" onClick={() => setAuthModal(false)} aria-label="Close"><X size={18} /></button>
 
             <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-              <div className="brand-logo-wrap" style={{ margin: '0 auto 12px', width: '52px', height: '52px' }}>
+              <div className="brand-logo-wrap" style={{ margin: '0 auto 12px', width: '56px', height: '56px' }}>
                 <img src={LOGO} alt="OM PRINTS" />
               </div>
               <span className="section-tag" style={{ letterSpacing: '2px' }}>
-                {authMode === 'admin' ? 'ADMINISTRATOR AUTHENTICATION' : authMode === 'register' ? 'NEW REGISTRATION' : 'CUSTOMER SIGN IN'}
+                {authMode === 'admin' ? 'ADMINISTRATOR PORTAL' : authMode === 'register' ? 'NEW CUSTOMER REGISTRATION' : 'OM PRINTS ACCOUNT'}
               </span>
-              <h2 style={{ fontSize: '22px', fontWeight: '800', marginTop: '4px' }}>
+              <h2 style={{ fontSize: '26px', fontWeight: '800', marginTop: '4px', color: '#0f172a' }}>
                 {authMode === 'admin' ? 'Store Control Access' : authMode === 'register' ? 'Create Your Account' : 'Welcome Back'}
               </h2>
             </div>
 
-            <form onSubmit={handleAuthSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+            {/* Segmented Mode Tabs */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '6px', background: '#f1f5f9', padding: '5px', borderRadius: '12px', marginBottom: '20px' }}>
+              {[
+                ['login', 'Sign In'],
+                ['register', 'Register'],
+                ['admin', 'Admin Portal']
+              ].map(([mode, label]) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => switchAuthMode(mode)}
+                  style={{
+                    padding: '10px 8px',
+                    borderRadius: '8px',
+                    fontSize: '13.5px',
+                    fontWeight: '700',
+                    background: authMode === mode ? '#ffffff' : 'transparent',
+                    color: authMode === mode ? '#4f46e5' : '#475569',
+                    boxShadow: authMode === mode ? '0 2px 6px rgba(15, 23, 42, 0.08)' : 'none'
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            {authError && (
+              <div role="alert" style={{ display: 'flex', alignItems: 'center', gap: '10px', background: '#fef2f2', border: '1.5px solid #fecaca', color: '#b91c1c', padding: '12px 14px', borderRadius: '10px', fontSize: '14px', fontWeight: '600', marginBottom: '16px' }}>
+                <AlertCircle size={18} style={{ flexShrink: 0 }} />
+                <span>{authError}</span>
+              </div>
+            )}
+
+            <form key={authMode} onSubmit={handleAuthSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               {authMode === 'register' && (
                 <>
                   <div className="form-group">
@@ -1111,7 +1182,7 @@ function App() {
                     <input className="form-control" name="name" placeholder="e.g. Ramesh Kumar" required />
                   </div>
                   <div className="form-group">
-                    <label>Mobile Number (for Order Updates)</label>
+                    <label>Mobile Number (10 Digits)</label>
                     <input className="form-control" name="phone" placeholder="e.g. 9686999333" required />
                   </div>
                 </>
@@ -1123,7 +1194,7 @@ function App() {
                   className="form-control"
                   type="email"
                   name="email"
-                  placeholder={authMode === 'admin' ? 'admin@omprints.in' : 'name@example.com'}
+                  placeholder={authMode === 'admin' ? 'admin@omprints.in' : 'you@example.com'}
                   defaultValue={authMode === 'admin' ? 'admin@omprints.in' : ''}
                   required
                 />
@@ -1131,53 +1202,31 @@ function App() {
 
               <div className="form-group">
                 <label>Password</label>
-                <input
-                  className="form-control"
-                  type="password"
-                  name="password"
-                  placeholder="Enter secure password"
-                  required
-                />
+                <div style={{ position: 'relative' }}>
+                  <input
+                    className="form-control"
+                    type={showPassword ? 'text' : 'password'}
+                    name="password"
+                    placeholder="Enter password"
+                    style={{ paddingRight: '46px' }}
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    style={{ position: 'absolute', right: '12px', top: '50%', transform: 'translateY(-50%)', color: '#64748b', display: 'grid', placeItems: 'center', padding: '4px' }}
+                  >
+                    {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
               </div>
 
-              <button type="submit" className="btn btn-primary btn-full btn-lg" style={{ marginTop: '8px' }}>
+              <button type="submit" className="btn btn-primary btn-full btn-lg" style={{ marginTop: '6px' }}>
                 {authMode === 'register' ? 'Create Account' : authMode === 'admin' ? 'Authorize & Enter' : 'Sign In'}
-                <ArrowRight size={16} />
+                <ArrowRight size={18} />
               </button>
             </form>
-
-            <div style={{ marginTop: '20px', paddingTop: '16px', borderTop: '1px solid #f1f5f9', textAlign: 'center', fontSize: '12px' }}>
-              {authMode === 'login' ? (
-                <>
-                  <span>New to OM PRINTS? </span>
-                  <button style={{ color: '#4f46e5', fontWeight: '700' }} onClick={() => setAuthMode('register')}>
-                    Create an account
-                  </button>
-                </>
-              ) : authMode === 'register' ? (
-                <>
-                  <span>Already have an account? </span>
-                  <button style={{ color: '#4f46e5', fontWeight: '700' }} onClick={() => setAuthMode('login')}>
-                    Sign In
-                  </button>
-                </>
-              ) : (
-                <button style={{ color: '#4f46e5', fontWeight: '700' }} onClick={() => setAuthMode('login')}>
-                  ← Return to Customer Sign In
-                </button>
-              )}
-            </div>
-
-            {authMode !== 'admin' && (
-              <div style={{ textAlign: 'center', marginTop: '10px' }}>
-                <button
-                  style={{ fontSize: '11px', color: '#94a3b8' }}
-                  onClick={() => setAuthMode('admin')}
-                >
-                  Authorized Staff &amp; Admin Login
-                </button>
-              </div>
-            )}
           </div>
         </div>
       )}

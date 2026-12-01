@@ -306,14 +306,36 @@ export function toggleProductActive(productId, actor) {
 }
 
 // Accounts Management
+const ADMIN_PASSWORD_HASH = 'e32a56b510b8a7d6662f66150c2efad98657251839c5d9d1ef8e95f25dd9ddd1';
+const SEED_ACCOUNTS = [
+  {
+    id: 'ACC-DEMO-CUST',
+    name: 'Priya Sharma',
+    email: 'customer@omprints.in',
+    phone: '9686999333',
+    address: 'Sy.No.119/3, Doddathoguru, Electronic City Phase-1',
+    city: 'Bengaluru',
+    pincode: '560100',
+    password: '4cf726b5967d3ae50c5a91f6fa08f814f1c77b19cec0ea1bc39c395bc6c0d3d7',
+    role: 'customer',
+    status: 'Active',
+    createdAt: '2026-11-30T10:00:00.000Z'
+  }
+];
+
 export function getAccounts() {
-  return loadData(DB_KEYS.ACCOUNTS, []);
+  const stored = loadData(DB_KEYS.ACCOUNTS, null);
+  if (!stored || !Array.isArray(stored)) {
+    saveData(DB_KEYS.ACCOUNTS, SEED_ACCOUNTS);
+    return SEED_ACCOUNTS;
+  }
+  return stored;
 }
 
 export async function createAccount(account) {
   const accounts = getAccounts();
   const normalizedEmail = account.email.trim().toLowerCase();
-  if (accounts.some(a => a.email.toLowerCase() === normalizedEmail)) {
+  if (normalizedEmail === 'admin@omprints.in' || accounts.some(a => a.email.toLowerCase() === normalizedEmail)) {
     throw new Error('An account with this email already exists.');
   }
   const passwordHash = await hashPassword(account.password);
@@ -338,12 +360,13 @@ export async function createAccount(account) {
 export async function authenticate(email, password, expectedRole = null) {
   const normalizedEmail = email.trim().toLowerCase();
   
-  // Standard demo admin check (handles demo password with automatic secure fallback)
+  // Admin account verification using salted SHA-256 hash
   if (normalizedEmail === 'admin@omprints.in') {
     if (expectedRole && expectedRole !== 'admin') {
       return null;
     }
-    if (password === 'OmPrints@123') {
+    const isAdminValid = await verifyPassword(password, ADMIN_PASSWORD_HASH);
+    if (isAdminValid) {
       return {
         id: 'ACC-ADMIN',
         name: 'OM Prints Admin',
@@ -352,6 +375,7 @@ export async function authenticate(email, password, expectedRole = null) {
         status: 'Active'
       };
     }
+    return null;
   }
 
   const accounts = getAccounts();
