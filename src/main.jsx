@@ -6,16 +6,20 @@ import {
   LayoutDashboard, LogOut, CheckCircle2, Phone, Sparkles, X, Filter,
   Wallet, Tag, Eye, EyeOff, AlertCircle, Printer, Layers, Award,
   Bell, MessageCircle, Instagram, Edit3, Ruler, PlayCircle,
-  ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Star
+  ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Star,
+  FileText, RotateCcw, ThumbsUp, ThumbsDown
 } from 'lucide-react';
 import './style.css';
 import { PhotoCustomizer, SavedPhotos } from './PhotoCustomizer.jsx';
 import AdminDashboard from './AdminDashboard.jsx';
 import BrandLogo from './BrandLogo.jsx';
+import AiAssistantWidget from './AiAssistantWidget.jsx';
 import {
   getProducts, getOrders, createOrder, authenticate, createAccount,
   reviseOrderSample, getNotificationsForCustomer, markNotificationRead,
-  markAllNotificationsRead, CATEGORIES, getSettings, formatDimensionsDisplay
+  markAllNotificationsRead, CATEGORIES, getSettings, formatDimensionsDisplay,
+  calculateOrderPricing, validateCoupon, respondToDesignProof,
+  getQuotations, createQuotationRequest, respondToQuotation
 } from './db.js';
 
 const money = n => '₹' + Number(n || 0).toLocaleString('en-IN');
@@ -588,6 +592,17 @@ function App() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [toast, setToast] = useState('');
   const [placedOrder, setPlacedOrder] = useState(null);
+  const [couponInput, setCouponInput] = useState('');
+  const [appliedCouponCode, setAppliedCouponCode] = useState('');
+  const [quoteModalOpen, setQuoteModalOpen] = useState(false);
+  const [quotations, setQuotations] = useState([]);
+  const [proofModalOrder, setProofModalOrder] = useState(null);
+  const [proofComment, setProofComment] = useState('');
+
+  const pricingSummary = useMemo(
+    () => calculateOrderPricing({ items: cart, couponCode: appliedCouponCode, applyDelivery: true }, products, settings),
+    [cart, appliedCouponCode, products, settings]
+  );
 
   const syncAllFromDB = () => {
     setProducts(getProducts());
@@ -595,6 +610,7 @@ function App() {
     setSettings(getSettings());
     if (user?.email) {
       setNotifications(getNotificationsForCustomer(user.email));
+      setQuotations(getQuotations(user));
     }
   };
 
@@ -605,8 +621,10 @@ function App() {
     try { localStorage.setItem('om_user', JSON.stringify(user)); } catch (e) {}
     if (user?.email && user.role !== 'admin') {
       setNotifications(getNotificationsForCustomer(user.email));
+      setQuotations(getQuotations(user));
     } else {
       setNotifications([]);
+      setQuotations([]);
     }
   }, [user]);
   useEffect(() => {
@@ -819,15 +837,20 @@ function App() {
         address,
         city,
         pin,
+        gstin: fd.get('gstin')?.trim() || '',
         method,
         items: cart,
-        shipping: 0,
+        couponCode: appliedCouponCode,
+        applyDelivery: true,
+        shipping: pricingSummary.deliveryCharge,
         notes: fd.get('notes')?.trim() || ''
       };
 
       const newOrder = createOrder(orderPayload, user);
       setOrders(getOrders());
       setCart([]);
+      setAppliedCouponCode('');
+      setCouponInput('');
       setPlacedOrder(newOrder);
       navigate('success');
     } catch (err) {
@@ -1406,21 +1429,61 @@ function App() {
 
               <aside className="order-summary-card">
                 <h3 style={{ fontSize: '22px', fontWeight: '800', marginBottom: '18px' }}>Order Summary</h3>
+                <div style={{ display: 'flex', gap: '6px', marginBottom: '14px' }}>
+                  <input
+                    className="form-control"
+                    placeholder="Coupon (e.g. OM10)"
+                    value={couponInput}
+                    onChange={e => setCouponInput(e.target.value)}
+                    style={{ fontSize: '13px', padding: '8px 10px' }}
+                  />
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline"
+                    onClick={() => {
+                      const check = validateCoupon(couponInput, pricingSummary.rawSubtotal - pricingSummary.bulkDiscount);
+                      if (check.valid) {
+                        setAppliedCouponCode(check.coupon.code);
+                        notify(check.reason);
+                      } else {
+                        setAppliedCouponCode('');
+                        notify(check.reason);
+                      }
+                    }}
+                  >
+                    Apply
+                  </button>
+                </div>
+
                 <div className="summary-row">
                   <span>Subtotal ({totalCartCount} items)</span>
-                  <b>{money(cartSubtotal)}</b>
+                  <b>{money(pricingSummary.rawSubtotal)}</b>
+                </div>
+                {pricingSummary.bulkDiscount > 0 && (
+                  <div className="summary-row" style={{ color: '#15803d' }}>
+                    <span>Bulk Qty Discount</span>
+                    <b>-{money(pricingSummary.bulkDiscount)}</b>
+                  </div>
+                )}
+                {pricingSummary.couponDiscount > 0 && (
+                  <div className="summary-row" style={{ color: '#15803d' }}>
+                    <span>Coupon ({pricingSummary.appliedCoupon?.code})</span>
+                    <b>-{money(pricingSummary.couponDiscount)}</b>
+                  </div>
+                )}
+                <div className="summary-row">
+                  <span>Delivery</span>
+                  <b style={{ color: pricingSummary.deliveryCharge === 0 ? '#10b981' : '#0f172a' }}>
+                    {pricingSummary.deliveryCharge === 0 ? 'FREE' : money(pricingSummary.deliveryCharge)}
+                  </b>
                 </div>
                 <div className="summary-row">
-                  <span>Standard Shipping</span>
-                  <b style={{ color: '#10b981' }}>FREE</b>
-                </div>
-                <div className="summary-row">
-                  <span>Taxes (GST)</span>
+                  <span>GST ({pricingSummary.gstRate}% {pricingSummary.taxableAmount ? `incl. ${money(pricingSummary.gstAmount)}` : ''})</span>
                   <span>Included</span>
                 </div>
                 <div className="summary-row total-row">
                   <span>Estimated Total</span>
-                  <b>{money(cartSubtotal)}</b>
+                  <b>{money(pricingSummary.finalTotal)}</b>
                 </div>
 
                 <button className="btn btn-primary btn-full btn-lg" style={{ marginTop: '24px' }} onClick={() => navigate('checkout')}>
@@ -1490,9 +1553,15 @@ function App() {
                   </div>
                 </div>
 
-                <div className="form-group">
-                  <label>Special Instructions / Landmark (optional)</label>
-                  <input className="form-control" name="notes" placeholder="e.g. Near sunshine school, call before delivery" />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                  <div className="form-group">
+                    <label>Customer GSTIN (optional, for B2B Tax Invoice)</label>
+                    <input className="form-control" name="gstin" placeholder="e.g. 29ABCDE1234F1Z5" maxLength="15" />
+                  </div>
+                  <div className="form-group">
+                    <label>Special Instructions / Landmark (optional)</label>
+                    <input className="form-control" name="notes" placeholder="e.g. Near sunshine school, call before delivery" />
+                  </div>
                 </div>
 
                 <h3 style={{ fontSize: '20px', fontWeight: '800', margin: '22px 0 14px', color: '#0f172a' }}>Payment Preference</h3>
@@ -1515,7 +1584,7 @@ function App() {
                 </label>
 
                 <button type="submit" className="btn btn-primary btn-full btn-lg" style={{ marginTop: '24px' }}>
-                  Confirm &amp; Place Order ({money(cartSubtotal)}) <ArrowRight size={18} />
+                  Confirm &amp; Place Order ({money(pricingSummary.finalTotal)}) <ArrowRight size={18} />
                 </button>
               </div>
             </div>
@@ -1536,9 +1605,27 @@ function App() {
                   </div>
                 ))}
               </div>
+              {pricingSummary.bulkDiscount > 0 && (
+                <div className="summary-row" style={{ color: '#15803d' }}>
+                  <span>Bulk Discount</span><b>-{money(pricingSummary.bulkDiscount)}</b>
+                </div>
+              )}
+              {pricingSummary.couponDiscount > 0 && (
+                <div className="summary-row" style={{ color: '#15803d' }}>
+                  <span>Coupon ({pricingSummary.appliedCoupon?.code})</span><b>-{money(pricingSummary.couponDiscount)}</b>
+                </div>
+              )}
+              <div className="summary-row">
+                <span>Delivery</span>
+                <b>{pricingSummary.deliveryCharge === 0 ? 'FREE' : money(pricingSummary.deliveryCharge)}</b>
+              </div>
+              <div className="summary-row">
+                <span>Taxable Value / GST ({pricingSummary.gstRate}%)</span>
+                <span>{money(pricingSummary.taxableAmount)} + {money(pricingSummary.gstAmount)}</span>
+              </div>
               <div className="summary-row total-row">
                 <span>Total Due</span>
-                <b>{money(cartSubtotal)}</b>
+                <b>{money(pricingSummary.finalTotal)}</b>
               </div>
             </aside>
           </form>
@@ -1757,11 +1844,52 @@ function App() {
                               </div>
                             ))}
                           </td>
-                          <td><b>{money(order.total)}</b></td>
+                          <td>
+                            <b>{money(order.total)}</b>
+                            <div style={{ fontSize: '11.5px', color: '#475569', marginTop: '4px' }}>
+                              Stage: <b style={{ color: '#4f46e5' }}>{order.productionStage || order.status}</b>
+                            </div>
+                            {order.trackingNumber && (
+                              <div style={{ fontSize: '11px', color: '#0369a1' }}>Track: {order.trackingNumber}</div>
+                            )}
+                          </td>
                           <td>
                             <span className={`status-pill status-${order.status.toLowerCase().replace(/\s+/g, '-')}`}>
                               {order.status}
                             </span>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', marginTop: '8px' }}>
+                              {order.designProofs?.length > 0 && (
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-primary"
+                                  onClick={() => { setProofModalOrder(order); setProofComment(''); }}
+                                >
+                                  <Eye size={12} /> Review Proof ({order.designApprovalStatus})
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline"
+                                onClick={() => {
+                                  const cloned = (order.items || []).map(it => ({
+                                    ...it,
+                                    uid: 're-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5)
+                                  }));
+                                  setCart(prev => [...prev, ...cloned]);
+                                  navigate('cart');
+                                  notify(`Added ${cloned.length} item(s) from #${order.id} to your cart`);
+                                }}
+                              >
+                                <RotateCcw size={12} /> Reorder
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline"
+                                onClick={() => window.print()}
+                              >
+                                <FileText size={12} /> GST Invoice
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -1775,6 +1903,68 @@ function App() {
                     </tbody>
                   </table>
                 </div>
+              </div>
+
+              {/* Customer Custom Quotations Section */}
+              <div style={{ background: '#ffffff', padding: '24px', borderRadius: '16px', border: '1.5px solid #e2e8f0' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
+                  <h3 style={{ fontSize: '18px', fontWeight: '800', margin: 0 }}>
+                    <FileText size={18} style={{ display: 'inline', marginRight: '6px', verticalAlign: 'middle' }} />
+                    Custom &amp; Bulk Quotations ({quotations.length})
+                  </h3>
+                  <button type="button" className="btn btn-sm btn-primary" onClick={() => setQuoteModalOpen(true)}>
+                    <Plus size={14} /> Request Quotation
+                  </button>
+                </div>
+
+                {quotations.length === 0 ? (
+                  <p style={{ fontSize: '13.5px', color: '#64748b', margin: 0 }}>
+                    Need bulk pricing or custom dimensions? Submit a quotation request and Super Admin will send an official quote here.
+                  </p>
+                ) : (
+                  <div style={{ display: 'grid', gap: '10px' }}>
+                    {quotations.map(q => (
+                      <div key={q.id} style={{ padding: '14px', border: '1.5px solid #e2e8f0', borderRadius: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
+                        <div>
+                          <b>{q.id} — {q.productName} (Qty: {q.quantity})</b>
+                          <div style={{ fontSize: '12.5px', color: '#475569' }}>{q.specifications}</div>
+                          <div style={{ fontSize: '12.5px', marginTop: '4px' }}>
+                            Status: <b style={{ color: '#4f46e5' }}>{q.status}</b>
+                            {q.quotedTotal > 0 && ` · Quoted Total: ${money(q.quotedTotal)} (incl. ${q.gstRate}% GST)`}
+                          </div>
+                        </div>
+                        {q.status === 'Quoted' && (
+                          <div style={{ display: 'flex', gap: '8px' }}>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-primary"
+                              style={{ background: '#16a34a' }}
+                              onClick={() => {
+                                respondToQuotation(q.id, 'Accepted', 'Accepted by customer', user);
+                                setQuotations(getQuotations(user));
+                                notify(`Accepted Quotation #${q.id}`);
+                              }}
+                            >
+                              <ThumbsUp size={13} /> Accept Quote
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-outline"
+                              style={{ color: '#dc2626' }}
+                              onClick={() => {
+                                respondToQuotation(q.id, 'Rejected', 'Declined by customer', user);
+                                setQuotations(getQuotations(user));
+                                notify(`Declined Quotation #${q.id}`);
+                              }}
+                            >
+                              <ThumbsDown size={13} /> Reject
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -1864,18 +2054,136 @@ function App() {
         </div>
       </footer>
 
-      {/* Floating WhatsApp Support Button on Customer Pages */}
+      {/* Floating WhatsApp Support & AI Print Assistant on Customer Pages */}
       {page !== 'admin' && (
-        <a
-          href={whatsappGeneralHref}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="whatsapp-fab"
-          aria-label="Chat with OM PRINTS on WhatsApp"
-        >
-          <MessageCircle size={22} />
-          <span>WhatsApp Order Help</span>
-        </a>
+        <>
+          <a
+            href={whatsappGeneralHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="whatsapp-fab"
+            aria-label="Chat with OM PRINTS on WhatsApp"
+          >
+            <MessageCircle size={22} />
+            <span>WhatsApp Order Help</span>
+          </a>
+          <AiAssistantWidget
+            user={user}
+            onOpenQuote={() => {
+              if (!user) {
+                openAuthModal('login');
+                notify('Please sign in to request a custom quotation.');
+              } else {
+                setQuoteModalOpen(true);
+              }
+            }}
+          />
+        </>
+      )}
+
+      {/* ================= MODAL: CUSTOMER DIGITAL PROOF REVIEW ================= */}
+      {proofModalOrder && (
+        <div className="modal-overlay" onClick={() => setProofModalOrder(null)}>
+          <div className="modal-content" style={{ maxWidth: '640px' }} onClick={e => e.stopPropagation()}>
+            <button className="modal-close-btn" onClick={() => setProofModalOrder(null)} aria-label="Close"><X size={18} /></button>
+            <span className="section-tag">DIGITAL PROOF &amp; APPROVAL</span>
+            <h2 style={{ fontSize: '22px', fontWeight: '800', margin: '4px 0 8px' }}>Order #{proofModalOrder.id}</h2>
+            <div style={{ display: 'grid', gap: '12px', marginBottom: '14px' }}>
+              {(proofModalOrder.designProofs || []).map(prf => (
+                <div key={prf.id} style={{ border: '1.5px solid #e2e8f0', borderRadius: '12px', padding: '14px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px' }}>
+                    <b>Version #{prf.version}</b>
+                    <span className="status-pill status-confirmed">{prf.status}</span>
+                  </div>
+                  {prf.proofDataUrl && (
+                    <img src={prf.proofDataUrl} alt={`Proof v${prf.version}`} style={{ width: '100%', maxHeight: '240px', objectFit: 'contain', borderRadius: '8px', background: '#f8fafc', marginBottom: '8px' }} />
+                  )}
+                  <p style={{ fontSize: '13px', color: '#475569', margin: 0 }}>{prf.versionNote}</p>
+                  {prf.status === 'Awaiting Customer Approval' && (
+                    <div style={{ marginTop: '10px', display: 'grid', gap: '8px' }}>
+                      <input
+                        className="form-control"
+                        placeholder="Add approval note or revision instructions..."
+                        value={proofComment}
+                        onChange={e => setProofComment(e.target.value)}
+                      />
+                      <div style={{ display: 'flex', gap: '8px' }}>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-primary"
+                          style={{ background: '#16a34a' }}
+                          onClick={() => {
+                            const updated = respondToDesignProof(proofModalOrder.id, prf.id, { decision: 'Approved', comment: proofComment }, user);
+                            setOrders(updated);
+                            setNotifications(getNotificationsForCustomer(user.email));
+                            setProofModalOrder(null);
+                            notify('Digital proof approved! Production can proceed.');
+                          }}
+                        >
+                          <ThumbsUp size={14} /> Approve Design
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline"
+                          style={{ color: '#dc2626', borderColor: '#fca5a5' }}
+                          onClick={() => {
+                            const updated = respondToDesignProof(proofModalOrder.id, prf.id, { decision: 'Revision Requested', comment: proofComment }, user);
+                            setOrders(updated);
+                            setNotifications(getNotificationsForCustomer(user.email));
+                            setProofModalOrder(null);
+                            notify('Revision request sent to OM PRINTS.');
+                          }}
+                        >
+                          <ThumbsDown size={14} /> Request Revision
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL: REQUEST CUSTOM QUOTATION ================= */}
+      {quoteModalOpen && user && (
+        <div className="modal-overlay" onClick={() => setQuoteModalOpen(false)}>
+          <div className="modal-content" style={{ maxWidth: '520px' }} onClick={e => e.stopPropagation()}>
+            <button className="modal-close-btn" onClick={() => setQuoteModalOpen(false)} aria-label="Close"><X size={18} /></button>
+            <span className="section-tag">BULK &amp; CUSTOM QUOTATION</span>
+            <h2 style={{ fontSize: '22px', fontWeight: '800', margin: '4px 0 14px' }}>Request Custom Quote</h2>
+            <form
+              onSubmit={e => {
+                e.preventDefault();
+                const fd = new FormData(e.currentTarget);
+                createQuotationRequest({
+                  productName: fd.get('productName'),
+                  quantity: Number(fd.get('quantity')),
+                  specifications: fd.get('specifications')
+                }, user);
+                setQuotations(getQuotations(user));
+                setQuoteModalOpen(false);
+                notify('Quotation request submitted to Super Admin!');
+              }}
+              style={{ display: 'grid', gap: '12px' }}
+            >
+              <div className="form-group">
+                <label>Product / Requirement</label>
+                <input className="form-control" name="productName" placeholder="e.g. 500 Corporate Welcome Kits / Custom Acrylic" required />
+              </div>
+              <div className="form-group">
+                <label>Quantity</label>
+                <input className="form-control" name="quantity" type="number" min="1" defaultValue="100" required />
+              </div>
+              <div className="form-group">
+                <label>Specifications (Dimensions, GSM, Material, Finishing)</label>
+                <textarea className="form-control" name="specifications" rows="3" placeholder="Describe dimensions, paper/material GSM, lamination, delivery deadline..." required />
+              </div>
+              <button type="submit" className="btn btn-primary btn-full">Submit Quotation Request</button>
+            </form>
+          </div>
+        </div>
       )}
 
       {/* ================= MODAL: AUTHENTICATION ================= */}

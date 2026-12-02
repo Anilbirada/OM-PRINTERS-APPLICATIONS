@@ -14,8 +14,16 @@ import {
   getNotificationsForCustomer, markNotificationRead, markAllNotificationsRead,
   resolveAuthoritativeItemPrice, formatDimensionsDisplay, STANDARD_SIZES,
   exportDatabaseBackup, importDatabaseBackup,
-  getAuditLogs, CATEGORIES
+  getAuditLogs, CATEGORIES,
+  calculateOrderPricing, validateCoupon, saveCoupon,
+  submitDesignProof, respondToDesignProof, updateOrderProductionStage, recordQualityCheck, getCustomerOrderTracking,
+  getInventory, recordStockTransaction, getMachines, recordMachineMaintenance,
+  createQuotationRequest, prepareQuotation, respondToQuotation, convertQuotationToOrder,
+  addExpense, computeOrderProfitability, computeBusinessProfitability,
+  saveCustomDesign, getSavedDesigns, deleteCustomDesign,
+  addCategory, getCategories, deleteCategory
 } from './src/db.js';
+import { evaluateDesignQuality } from './src/mediaStore.js';
 
 // Polyfill minimal localStorage for Node environment testing
 const storage = new Map();
@@ -266,6 +274,125 @@ async function runTestSuite() {
   assert(backupJson.includes('"version": "2.1.0"'), 'Backup JSON includes version 2.1.0, samples & notifications');
   assert(importDatabaseBackup(backupJson, adminAuth) === true, 'Database backup restored cleanly');
   assert(getAuditLogs().length > 0, 'Security audit log recorded operational events');
+
+  // 9. Dynamic Pricing Engine, Coupons, Bulk Discounts & GST
+  console.log('\nTEST GROUP 9: Dynamic Pricing Engine, Coupons, Bulk Discounts & GST');
+  const bizPricing = calculateOrderPricing({
+    items: [{
+      id: 'BIZ-01',
+      qty: 5,
+      selectedConfig: { material: 'Textured Ivory Cotton', printingSides: 'Double Side', corners: 'Rounded Corners' }
+    }],
+    couponCode: 'OM10',
+    applyDelivery: true
+  });
+  assert(bizPricing.items[0].unitPrice === (499 + 120 + 150 + 60), 'Authoritative pricing includes configured material/sides/corner add-ons');
+  assert(bizPricing.bulkDiscount > 0, 'Bulk quantity tier discount applied for 5+ units');
+  assert(bizPricing.couponDiscount > 0 && bizPricing.appliedCoupon?.code === 'OM10', 'Valid coupon OM10 applied cleanly');
+  assert(bizPricing.gstAmount > 0 && bizPricing.taxableAmount > 0, 'GST taxable breakdown computed');
+
+  // 10. Design Quality Report, Digital Proofs & Approval Gate
+  console.log('\nTEST GROUP 10: Design Validation, Digital Proofs & Production Gate');
+  assert(evaluateDesignQuality({ name: 'art.pdf', mimeType: 'application/pdf' }).level === 'YELLOW', 'PDF correctly flagged YELLOW for manual pre-press check');
+  assert(evaluateDesignQuality({ name: 'tiny.jpg', width: 200, height: 200 }, '12 × 18 in').level === 'RED', 'Low-res image flagged RED');
+  assert(evaluateDesignQuality({ name: 'hi.jpg', width: 2400, height: 3000 }, '8 × 10 in').level === 'GREEN', 'High-res image flagged GREEN');
+
+  const customOrder = createOrder({
+    customer: 'Anil Proof User',
+    email: 'anil.test@example.com',
+    phone: '9876543210',
+    address: 'Electronic City',
+    city: 'Bengaluru',
+    pin: '560100',
+    method: 'UPI / Online payment',
+    items: [{ id: 'WL 01', name: 'Family Tree Memories', selectedSize: '12 × 15 in', qty: 1, photos: [{ name: 'pic.jpg', previewData: 'data:image/jpeg;base64,a' }] }]
+  }, customerAuth);
+
+  submitDesignProof(customOrder.id, { versionNote: 'Proof v1' }, adminAuth);
+  let blockedPrematureProd = false;
+  try {
+    updateOrderProductionStage(customOrder.id, 'Printing in Progress', {}, adminAuth);
+  } catch {
+    blockedPrematureProd = true;
+  }
+  assert(blockedPrematureProd === true, 'Production blocked until customer approves digital proof');
+
+  const proofId = getOrders().find(o => o.id === customOrder.id).designProofs[0].id;
+  respondToDesignProof(customOrder.id, proofId, { decision: 'Approved', comment: 'Looks great' }, customerAuth);
+  assert(getOrders().find(o => o.id === customOrder.id).designApprovalStatus === 'Approved', 'Customer approval saved on order');
+
+  // 11. 19-Stage Production, QC Gate & Tracking Privacy
+  console.log('\nTEST GROUP 11: Production Stages, QC Gate & Customer Tracking Privacy');
+  updateOrderProductionStage(customOrder.id, 'Internal Note Only', { note: 'Secret margin note', isInternal: true }, adminAuth);
+  const safeView = getCustomerOrderTracking(customOrder.id, customerAuth);
+  assert(safeView.internalRemarks === undefined, 'Private internal remarks stripped from customer tracking view');
+
+  recordQualityCheck(customOrder.id, { passed: false, reworkRequired: true, remarks: 'Dust speck on frame' }, adminAuth);
+  let blockedFailedQcDispatch = false;
+  try {
+    updateOrderProductionStage(customOrder.id, 'Ready for Dispatch', {}, adminAuth);
+  } catch {
+    blockedFailedQcDispatch = true;
+  }
+  assert(blockedFailedQcDispatch === true, 'Failed QC blocks Ready for Dispatch');
+
+  recordQualityCheck(customOrder.id, { passed: true, reworkRequired: false, remarks: 'Re-cleaned & passed' }, adminAuth);
+  updateOrderProductionStage(customOrder.id, 'Ready for Dispatch', { trackingNumber: 'BLUEDART-999' }, adminAuth);
+  assert(getOrders().find(o => o.id === customOrder.id).productionStage === 'Ready for Dispatch', 'Order moves to Ready for Dispatch after passing QC');
+
+  // 12. Inventory Negative-Stock Guard, Machines & Dynamic Categories
+  console.log('\nTEST GROUP 12: Inventory, Machines & Dynamic Categories');
+  const firstInv = getInventory()[0];
+  let blockedNegStock = false;
+  try {
+    recordStockTransaction({ itemId: firstInv.id, type: 'OUT', qty: 999999 }, adminAuth);
+  } catch {
+    blockedNegStock = true;
+  }
+  assert(blockedNegStock === true, 'Negative stock transaction prevented by default');
+  recordStockTransaction({ itemId: firstInv.id, type: 'IN', qty: 25, note: 'PO-101' }, adminAuth);
+  assert(getInventory()[0].stock === firstInv.stock + 25, 'Stock IN transaction updated inventory balance');
+
+  const mchId = getMachines()[0].id;
+  recordMachineMaintenance(mchId, { type: 'Calibration', nextStatus: 'Maintenance' }, adminAuth);
+  assert(getMachines()[0].status === 'Maintenance', 'Machine maintenance status updated');
+
+  addCategory('T-Shirts', adminAuth);
+  assert(getCategories().includes('T-Shirts'), 'Dynamic category added by Super Admin');
+  deleteCategory('T-Shirts', adminAuth);
+
+  // 13. Quotations & Idempotent Order Conversion
+  console.log('\nTEST GROUP 13: Quotations & Idempotent Conversion');
+  const qReq = createQuotationRequest({ productName: '500 Custom Kits', quantity: 500, specifications: '450 GSM + Box' }, customerAuth);
+  prepareQuotation(qReq.id, { materialCost: 4000, productionCost: 2000, discount: 500, gstRate: 18, deliveryCharge: 200 }, adminAuth);
+  respondToQuotation(qReq.id, 'Accepted', 'Proceed', customerAuth);
+  const convertedOrder = convertQuotationToOrder(qReq.id, adminAuth);
+  assert(Boolean(convertedOrder.id) && convertedOrder.quotationId === qReq.id, 'Accepted quotation converted to order');
+  let blockedDoubleConvert = false;
+  try {
+    convertQuotationToOrder(qReq.id, adminAuth);
+  } catch {
+    blockedDoubleConvert = true;
+  }
+  assert(blockedDoubleConvert === true, 'Duplicate conversion of quotation prevented');
+
+  // 14. Expenses, Profitability & Saved Designs Ownership
+  console.log('\nTEST GROUP 14: Expenses, Profitability & Design Ownership');
+  addExpense({ category: 'Paper expenses', amount: 1200, orderId: customOrder.id, note: 'Frame boards' }, adminAuth);
+  const ordProf = computeOrderProfitability(customOrder.id);
+  const bizProf = computeBusinessProfitability();
+  assert(ordProf.costBasis === 'actual' && ordProf.actualRecordedExpenses === 1200, 'Order profitability tracks actual linked expense');
+  assert(bizProf.totalExpenses >= 1200, 'Business profitability aggregates recorded expenses cleanly');
+
+  const savedDsn = saveCustomDesign({ title: 'My Card', bgColor: '#ffffff', frontElements: [] }, customerAuth);
+  assert(getSavedDesigns(customerAuth).some(d => d.id === savedDsn.id), 'Saved design accessible by owner');
+  let blockedOtherDesignDel = false;
+  try {
+    deleteCustomDesign(savedDsn.id, seededCustomerAuth);
+  } catch {
+    blockedOtherDesignDel = true;
+  }
+  assert(blockedOtherDesignDel === true, 'Other customer blocked from deleting another customer design');
 
   console.log('\n================================================');
   console.log(`  QA SUITE COMPLETE: ${passed} PASSED, ${failed} FAILED`);

@@ -142,38 +142,121 @@ function renderResized(image, maxDim, quality) {
   return canvas.toDataURL('image/jpeg', quality);
 }
 
+const PRINT_ALLOWED_EXTS = ['.pdf', '.jpg', '.jpeg', '.png', '.webp', '.svg', '.gif'];
+
+export function evaluateDesignQuality(fileMeta, selectedSizeLabel = '') {
+  const name = String(fileMeta?.name || '').toLowerCase();
+  const isPdf = fileMeta?.mimeType === 'application/pdf' || name.endsWith('.pdf');
+  const isSvg = fileMeta?.mimeType === 'image/svg+xml' || name.endsWith('.svg');
+  const w = Number(fileMeta?.width || 0);
+  const h = Number(fileMeta?.height || 0);
+
+  if (isPdf) {
+    return {
+      level: 'YELLOW',
+      label: 'YELLOW – Manual Pre-Press Review Required',
+      issues: [
+        'PDF document preserved at original quality.',
+        'Font embedding, bleed area (3mm), and CMYK color profile require manual pre-press verification before printing.'
+      ]
+    };
+  }
+
+  if (isSvg) {
+    return {
+      level: 'GREEN',
+      label: 'GREEN – Vector Artwork Ready (Manual Bleed Check Recommended)',
+      issues: ['Scalable vector SVG preserves crisp edges at any print dimension.']
+    };
+  }
+
+  if (!w || !h) {
+    return {
+      level: 'RED',
+      label: 'RED – Unable to Read Image Dimensions',
+      issues: ['Image pixel dimensions could not be verified. Please re-upload a valid high-resolution file.']
+    };
+  }
+
+  const inchMatch = String(selectedSizeLabel || '').match(/(\d+(?:\.\d+)?)\s*[×xX]\s*(\d+(?:\.\d+)?)\s*in/i);
+  const targetW = inchMatch ? parseFloat(inchMatch[1]) : 8;
+  const targetH = inchMatch ? parseFloat(inchMatch[2]) : 10;
+  const estDpiW = Math.round(w / Math.max(1, targetW));
+  const estDpiH = Math.round(h / Math.max(1, targetH));
+  const minDpi = Math.min(estDpiW, estDpiH);
+
+  if (w < 400 || h < 400 || minDpi < 75) {
+    return {
+      level: 'RED',
+      label: 'RED – Low Resolution (Correction Required)',
+      issues: [`Low resolution (${w}×${h}px, ~${minDpi} DPI for ${selectedSizeLabel || 'selected size'}). Recommended ≥150 DPI.`]
+    };
+  }
+
+  if (minDpi < 150) {
+    return {
+      level: 'YELLOW',
+      label: 'YELLOW – Potential Quality Issue (Review Recommended)',
+      issues: [
+        `Moderate resolution (${w}×${h}px, ~${minDpi} DPI). Minor softening may occur on large prints.`,
+        'Bleed & safe margin clipping cannot be auto-detected on raster photos; keep faces/text away from edges.'
+      ]
+    };
+  }
+
+  return {
+    level: 'GREEN',
+    label: 'GREEN – Ready for Printing',
+    issues: [`High resolution (${w}×${h}px, ~${minDpi}+ DPI) verified for crisp print output.`]
+  };
+}
+
 /**
  * Processes an uploaded File:
- * 1. Validates type and max size (25 MB)
+ * 1. Validates type (PDF, SVG, JPG, PNG, WEBP) and max size (25 MB)
  * 2. Deduplicates against previously uploaded identical files in session
  * 3. Stores untouched original high-res Blob in IndexedDB
  * 4. Produces compressed previewData (<=900px) and thumbData (<=180px)
  */
 export async function processUploadFile(file, ownerEmail = 'guest', onProgress = null) {
-  if (!file || !file.type || (!ALLOWED_TYPES.includes(file.type) && !file.type.startsWith('image/'))) {
-    throw new Error(`${file?.name || 'File'}: please upload a valid JPG, PNG, or WEBP image.`);
+  const lowerName = String(file?.name || '').toLowerCase();
+  const isAllowedExt = PRINT_ALLOWED_EXTS.some(ext => lowerName.endsWith(ext));
+  const isPdf = file?.type === 'application/pdf' || lowerName.endsWith('.pdf');
+  if (!file || (!isAllowedExt && !ALLOWED_TYPES.includes(file.type) && !file.type?.startsWith('image/'))) {
+    throw new Error(`${file?.name || 'File'}: please upload a valid PDF, SVG, JPG, PNG, or WEBP file.`);
   }
   if (file.size > MAX_ORIGINAL_SIZE) {
-    throw new Error(`${file.name}: image exceeds maximum 25 MB size limit.`);
+    throw new Error(`${file.name}: file exceeds maximum 25 MB size limit.`);
   }
 
   const fingerprint = `${file.name}::${file.size}::${file.lastModified}`;
   if (sessionUploadCache.has(fingerprint)) {
-    if (onProgress) onProgress(100, 'Reused previously uploaded image');
+    if (onProgress) onProgress(100, 'Reused previously uploaded file');
     return { ...sessionUploadCache.get(fingerprint), reused: true };
   }
 
-  if (onProgress) onProgress(10, 'Validating image...');
+  if (onProgress) onProgress(10, 'Validating file...');
   const dataUrl = await readFileAsDataUrl(file, onProgress);
 
-  if (onProgress) onProgress(45, 'Analyzing dimensions...');
-  const image = await loadImageElement(dataUrl, file.name);
-  const originalWidth = image.naturalWidth || image.width;
-  const originalHeight = image.naturalHeight || image.height;
+  let originalWidth = null;
+  let originalHeight = null;
+  let previewData = '';
+  let thumbData = '';
 
-  if (onProgress) onProgress(65, 'Generating preview & thumbnail...');
-  const previewData = renderResized(image, 900, 0.78);
-  const thumbData = renderResized(image, 180, 0.70);
+  if (isPdf) {
+    if (onProgress) onProgress(65, 'Preparing PDF print preview...');
+    const pdfBadgeSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240"><rect width="320" height="240" rx="16" fill="#eef2ff"/><rect x="96" y="40" width="128" height="140" rx="12" fill="#4f46e5"/><text x="160" y="118" font-family="sans-serif" font-size="32" font-weight="800" fill="#ffffff" text-anchor="middle">PDF</text><text x="160" y="206" font-family="sans-serif" font-size="13" font-weight="700" fill="#3730a3" text-anchor="middle">Print-Ready File Stored</text></svg>`;
+    previewData = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(pdfBadgeSvg);
+    thumbData = previewData;
+  } else {
+    if (onProgress) onProgress(45, 'Analyzing dimensions...');
+    const image = await loadImageElement(dataUrl, file.name);
+    originalWidth = image.naturalWidth || image.width;
+    originalHeight = image.naturalHeight || image.height;
+    if (onProgress) onProgress(65, 'Generating preview & thumbnail...');
+    previewData = renderResized(image, 900, 0.78);
+    thumbData = renderResized(image, 180, 0.70);
+  }
 
   if (onProgress) onProgress(85, 'Archiving original print-quality file...');
   const mediaId = 'MED-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
@@ -182,7 +265,7 @@ export async function processUploadFile(file, ownerEmail = 'guest', onProgress =
     mediaId,
     fingerprint,
     name: file.name,
-    mimeType: file.type,
+    mimeType: file.type || (isPdf ? 'application/pdf' : 'image/jpeg'),
     fileSize: file.size,
     width: originalWidth,
     height: originalHeight,
@@ -197,7 +280,7 @@ export async function processUploadFile(file, ownerEmail = 'guest', onProgress =
     mediaId,
     fingerprint,
     name: file.name,
-    mimeType: file.type,
+    mimeType: file.type || (isPdf ? 'application/pdf' : 'image/jpeg'),
     fileSize: file.size,
     width: originalWidth,
     height: originalHeight,

@@ -12,7 +12,16 @@ const DB_KEYS = {
   AUDIT: 'om_audit_log',
   SAMPLES: 'om_samples',
   NOTIFICATIONS: 'om_notifications',
-  CUSTOM_SIZES: 'om_custom_size_requests'
+  CUSTOM_SIZES: 'om_custom_size_requests',
+  CATEGORIES: 'om_categories',
+  COUPONS: 'om_coupons',
+  INVENTORY: 'om_inventory',
+  STOCK_TX: 'om_stock_transactions',
+  SUPPLIERS: 'om_suppliers',
+  MACHINES: 'om_machines',
+  QUOTATIONS: 'om_quotations',
+  EXPENSES: 'om_expenses',
+  SAVED_DESIGNS: 'om_saved_designs'
 };
 
 // Web Crypto SHA-256 password hashing with safe fallback for non-HTTPS LAN previews
@@ -362,6 +371,42 @@ export const ORDER_STATUSES = [
   'Cancelled'
 ];
 
+export const PRODUCTION_STAGES = [
+  'New Order',
+  'Payment Pending',
+  'Order Confirmed',
+  'Design Pending',
+  'Design Under Review',
+  'Customer Approval Pending',
+  'Design Approved',
+  'Production Queued',
+  'Printing in Progress',
+  'Printing Completed',
+  'Cutting and Finishing',
+  'Quality Checking',
+  'Rework Required',
+  'Packaging',
+  'Ready for Dispatch',
+  'Shipped',
+  'Delivered',
+  'Completed',
+  'Cancelled'
+];
+
+export const QC_CHECKLIST_ITEMS = [
+  'Correct product',
+  'Correct quantity',
+  'Correct dimensions',
+  'Correct material',
+  'Correct colours',
+  'Correct printing',
+  'No visible printing defects',
+  'Proper cutting',
+  'Proper lamination',
+  'Proper finishing',
+  'Correct packaging'
+];
+
 function loadData(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
@@ -628,38 +673,227 @@ export function deleteAccount(email, actor) {
   return filtered;
 }
 
+// Product-Type Configuration Option Matrices (configurable per product via product.configOptions)
+export const CATEGORY_CONFIG_SCHEMAS = {
+  'Business Cards': {
+    materials: [
+      { label: 'Standard 350 GSM', delta: 0 },
+      { label: 'Premium 450 GSM Velvet', delta: 0 },
+      { label: 'Textured Ivory Cotton', delta: 120 }
+    ],
+    printingSides: [
+      { label: 'Single Side', delta: 0 },
+      { label: 'Double Side', delta: 150 }
+    ],
+    laminations: [
+      { label: 'Velvet Matte', delta: 0 },
+      { label: 'High Gloss', delta: 50 },
+      { label: 'None', delta: 0 }
+    ],
+    corners: [
+      { label: 'Straight Corners', delta: 0 },
+      { label: 'Rounded Corners', delta: 60 }
+    ]
+  },
+  'Brochures & Flyers': {
+    materials: [
+      { label: '170 GSM Art Paper', delta: 0 },
+      { label: '250 GSM Art Card', delta: 200 },
+      { label: '300 GSM Luxury Silk', delta: 350 }
+    ],
+    printingSides: [
+      { label: 'Double Side (CMYK)', delta: 0 },
+      { label: 'Single Side', delta: -100 }
+    ],
+    laminations: [
+      { label: 'Glossy', delta: 0 },
+      { label: 'Matte', delta: 80 },
+      { label: 'None', delta: 0 }
+    ],
+    folds: [
+      { label: 'Tri-Fold', delta: 0 },
+      { label: 'Bi-Fold', delta: 0 },
+      { label: 'Flat Sheet', delta: -50 }
+    ]
+  },
+  'Flex & Banners': {
+    materials: [
+      { label: '340 GSM Star Flex', delta: 0 },
+      { label: 'Backlit Vinyl Flex', delta: 250 },
+      { label: 'Eco-Solvent Vinyl', delta: 180 }
+    ],
+    laminations: [
+      { label: 'UV Matte Finish', delta: 0 },
+      { label: 'Gloss Finish', delta: 60 }
+    ]
+  },
+  'Posters & Large Format': {
+    materials: [
+      { label: '300 GSM Satin Photo Paper', delta: 0 },
+      { label: 'Canvas Matte Archival', delta: 180 }
+    ],
+    laminations: [
+      { label: 'None', delta: 0 },
+      { label: 'Matte Protective Coat', delta: 60 },
+      { label: 'Gloss Protective Coat', delta: 60 }
+    ]
+  },
+  'Wall Frames': {
+    materials: [
+      { label: 'Engineered MDF Classic', delta: 0 },
+      { label: 'Premium Walnut Finish MDF', delta: 120 }
+    ],
+    laminations: [
+      { label: 'Satin Matte Print', delta: 0 },
+      { label: 'Sparkle Gloss Print', delta: 60 }
+    ]
+  },
+  'Acrylic Frames': {
+    materials: [
+      { label: '8mm Cast Acrylic', delta: 0 },
+      { label: '12mm Ultra-Thick Acrylic', delta: 220 }
+    ],
+    laminations: [
+      { label: 'Direct HD UV Print', delta: 0 },
+      { label: 'Diamond-Bevel Polish + UV', delta: 90 }
+    ]
+  },
+  'Sunboard Cutouts': {
+    materials: [
+      { label: '5mm Rigid Sunboard', delta: 0 },
+      { label: '8mm Heavy Display Board', delta: 150 }
+    ],
+    laminations: [
+      { label: 'Matte Scratch-Proof', delta: 0 },
+      { label: 'Gloss Vinyl', delta: 40 }
+    ]
+  }
+};
+
+export function getProductConfigOptions(product) {
+  if (!product) return {};
+  return product.configOptions || CATEGORY_CONFIG_SCHEMAS[product.cat] || {};
+}
+
 // Trusted Price Resolution from authoritative database records (prevents frontend price tampering)
 export function resolveAuthoritativeItemPrice(item, productsList = getProducts()) {
   const dbProd = productsList.find(p => p.id === item.id);
   if (!dbProd) {
-    return { unitPrice: Number(item.price) || 0, size: item.selectedSize || item.size || 'Standard', sizeCm: item.selectedSizeCm || item.sizeCm || '' };
-  }
-
-  // If customer requested a custom size quote, keep base product price until Admin sets exact quote
-  if (item.isCustomSizeRequest && item.customDimensions) {
     return {
-      unitPrice: Number(dbProd.price),
-      size: `Custom: ${item.customDimensions}`,
-      sizeCm: item.customDimensionsCm || ''
+      unitPrice: Number(item.price) || 0,
+      size: item.selectedSize || item.size || 'Standard',
+      sizeCm: item.selectedSizeCm || item.sizeCm || '',
+      configAddon: 0
     };
   }
 
-  const chosenLabel = item.selectedSize || item.size;
-  if (chosenLabel && Array.isArray(dbProd.sizeOptions) && dbProd.sizeOptions.length > 0) {
-    const matchedOption = dbProd.sizeOptions.find(opt => opt.label === chosenLabel && opt.enabled !== false);
-    if (matchedOption) {
-      return {
-        unitPrice: Number(matchedOption.price),
-        size: matchedOption.label,
-        sizeCm: matchedOption.sizeCm || convertInchesToCm(matchedOption.label)
-      };
+  let baseUnitPrice = Number(dbProd.price);
+  let resolvedSize = dbProd.size || item.selectedSize || item.size || 'Standard';
+  let resolvedSizeCm = dbProd.sizeCm || convertInchesToCm(dbProd.size);
+
+  if (item.isCustomSizeRequest && item.customDimensions) {
+    resolvedSize = `Custom: ${item.customDimensions}`;
+    resolvedSizeCm = item.customDimensionsCm || '';
+  } else {
+    const chosenLabel = item.selectedSize || item.size;
+    if (chosenLabel && Array.isArray(dbProd.sizeOptions) && dbProd.sizeOptions.length > 0) {
+      const matchedOption = dbProd.sizeOptions.find(opt => opt.label === chosenLabel && opt.enabled !== false);
+      if (matchedOption) {
+        baseUnitPrice = Number(matchedOption.price);
+        resolvedSize = matchedOption.label;
+        resolvedSizeCm = matchedOption.sizeCm || convertInchesToCm(matchedOption.label);
+      }
     }
   }
 
+  // Authoritatively add configured option deltas (material, sides, lamination, corners, folds)
+  const schema = getProductConfigOptions(dbProd);
+  const cfg = item.selectedConfig || {};
+  let configAddon = 0;
+  const checkOpt = (listKey, chosenVal) => {
+    if (!chosenVal || !Array.isArray(schema[listKey])) return;
+    const match = schema[listKey].find(o => o.label === chosenVal);
+    if (match) configAddon += Number(match.delta || 0);
+  };
+  checkOpt('materials', cfg.material);
+  checkOpt('printingSides', cfg.printingSides);
+  checkOpt('laminations', cfg.lamination);
+  checkOpt('corners', cfg.corners);
+  checkOpt('folds', cfg.folds);
+
   return {
-    unitPrice: Number(dbProd.price),
-    size: dbProd.size || chosenLabel || 'Standard',
-    sizeCm: dbProd.sizeCm || convertInchesToCm(dbProd.size)
+    unitPrice: Math.max(0, baseUnitPrice + configAddon),
+    size: resolvedSize,
+    sizeCm: resolvedSizeCm,
+    configAddon
+  };
+}
+
+export function calculateOrderPricing({ items = [], couponCode = '', applyDelivery = false } = {}, productsList = getProducts(), settingsObj = getSettings()) {
+  const validatedItems = (items || []).map(item => {
+    const qty = Math.max(1, Math.floor(Number(item.qty) || 1));
+    const resolved = resolveAuthoritativeItemPrice(item, productsList);
+    const lineRaw = resolved.unitPrice * qty;
+    // Bulk quantity tier discount: >=5 units -> 5%, >=10 units -> 10%
+    const bulkRate = qty >= 10 ? 0.1 : qty >= 5 ? 0.05 : 0;
+    const bulkDiscount = Math.round(lineRaw * bulkRate);
+    return {
+      ...item,
+      qty,
+      unitPrice: resolved.unitPrice,
+      size: resolved.size,
+      sizeCm: resolved.sizeCm,
+      lineRaw,
+      bulkDiscount,
+      lineTotal: lineRaw - bulkDiscount
+    };
+  });
+
+  const rawSubtotal = validatedItems.reduce((s, it) => s + it.lineRaw, 0);
+  const bulkDiscount = validatedItems.reduce((s, it) => s + it.bulkDiscount, 0);
+  const afterBulk = Math.max(0, rawSubtotal - bulkDiscount);
+
+  let couponDiscount = 0;
+  let appliedCoupon = null;
+  if (couponCode && String(couponCode).trim()) {
+    const check = validateCoupon(couponCode, afterBulk);
+    if (check.valid) {
+      couponDiscount = check.discountAmount;
+      appliedCoupon = check.coupon;
+    }
+  }
+
+  const discountedSubtotal = Math.max(0, afterBulk - couponDiscount);
+  const minFree = Number(settingsObj.minFreeShipping ?? 999);
+  const baseDelivery = Number(settingsObj.deliveryFee ?? 79);
+  const deliveryCharge = applyDelivery && discountedSubtotal > 0 && discountedSubtotal < minFree ? baseDelivery : 0;
+
+  const gstRate = Number(settingsObj.gstRate ?? 18);
+  const pricesIncludeGst = settingsObj.pricesIncludeGst !== false;
+  let taxableAmount = discountedSubtotal;
+  let gstAmount = 0;
+  let finalTotal = discountedSubtotal + deliveryCharge;
+
+  if (pricesIncludeGst) {
+    taxableAmount = Number((discountedSubtotal / (1 + gstRate / 100)).toFixed(2));
+    gstAmount = Number((discountedSubtotal - taxableAmount).toFixed(2));
+  } else {
+    gstAmount = Math.round((discountedSubtotal * gstRate) / 100);
+    finalTotal = discountedSubtotal + gstAmount + deliveryCharge;
+  }
+
+  return {
+    items: validatedItems,
+    rawSubtotal,
+    bulkDiscount,
+    couponDiscount,
+    appliedCoupon,
+    discountedSubtotal,
+    deliveryCharge,
+    gstRate,
+    taxableAmount,
+    gstAmount,
+    finalTotal
   };
 }
 
@@ -682,10 +916,18 @@ export function createOrder(orderData, actor) {
   }
 
   const productsList = getProducts();
-  const validatedItems = orderData.items.map(item => {
-    const qty = Math.max(1, Math.floor(Number(item.qty) || 1));
-    const resolved = resolveAuthoritativeItemPrice(item, productsList);
-    // Strip heavy temporary fields if any, keeping lightweight preview & thumb + mediaId reference
+  const settingsObj = getSettings();
+  const pricing = calculateOrderPricing(
+    {
+      items: orderData.items,
+      couponCode: orderData.couponCode || '',
+      applyDelivery: Boolean(orderData.applyDelivery)
+    },
+    productsList,
+    settingsObj
+  );
+
+  const validatedItems = pricing.items.map(item => {
     const sanitizedPhotos = Array.isArray(item.photos)
       ? item.photos.map(ph => ({
           mediaId: ph.mediaId || null,
@@ -694,35 +936,57 @@ export function createOrder(orderData, actor) {
           height: ph.height || null,
           thumbData: ph.thumbData || ph.data || '',
           previewData: ph.previewData || ph.data || '',
-          data: ph.previewData || ph.data || ''
+          data: ph.previewData || ph.data || '',
+          qualityStatus: ph.qualityStatus || null
         }))
       : [];
 
     return {
       ...item,
-      qty,
-      price: resolved.unitPrice,
-      size: resolved.size,
-      selectedSize: resolved.size,
-      sizeCm: resolved.sizeCm,
-      selectedSizeCm: resolved.sizeCm,
+      qty: item.qty,
+      price: item.unitPrice,
+      size: item.size,
+      selectedSize: item.size,
+      sizeCm: item.sizeCm,
+      selectedSizeCm: item.sizeCm,
       photos: sanitizedPhotos
     };
   });
 
-  const validatedTotal = validatedItems.reduce((sum, it) => sum + it.price * it.qty, 0);
   const orders = getOrders();
+  const nowIso = new Date().toISOString();
+  const orderId = 'OM-' + (1000 + orders.length + 1) + '-' + Math.floor(100 + Math.random() * 900);
+  const hasCustomDesign = validatedItems.some(it => (it.photos && it.photos.length > 0) || it.designId);
+
   const newOrder = {
     ...orderData,
-    id: 'OM-' + (1000 + orders.length + 1) + '-' + Math.floor(100 + Math.random() * 900),
-    date: new Date().toISOString(),
+    id: orderId,
+    invoiceNumber: 'INV-' + orderId,
+    date: nowIso,
     status: 'Pending',
+    productionStage: hasCustomDesign ? 'Design Pending' : 'New Order',
+    designApprovalStatus: hasCustomDesign ? 'Pending Review' : 'Not Required',
+    designProofs: [],
+    qualityCheck: null,
+    internalRemarks: [],
     paymentStatus: orderData.method === 'UPI / Online payment' ? 'Pending Verification' : 'Due on Delivery',
     timeline: [
-      { status: 'Pending', timestamp: new Date().toISOString(), note: 'Order placed by customer' }
+      { status: 'Pending', stage: 'New Order', timestamp: nowIso, note: 'Order placed by customer' }
     ],
     items: validatedItems,
-    total: validatedTotal
+    pricingSnapshot: {
+      rawSubtotal: pricing.rawSubtotal,
+      bulkDiscount: pricing.bulkDiscount,
+      couponCode: pricing.appliedCoupon?.code || null,
+      couponDiscount: pricing.couponDiscount,
+      discountedSubtotal: pricing.discountedSubtotal,
+      deliveryCharge: pricing.deliveryCharge,
+      gstRate: pricing.gstRate,
+      taxableAmount: pricing.taxableAmount,
+      gstAmount: pricing.gstAmount,
+      pricesIncludeGst: settingsObj.pricesIncludeGst !== false
+    },
+    total: pricing.finalTotal
   };
 
   if (!saveData(DB_KEYS.ORDERS, [newOrder, ...orders])) {
@@ -748,10 +1012,15 @@ export function createOrder(orderData, actor) {
 
   logAudit('CREATE_ORDER', actor || { email: orderData.email, role: 'customer' }, {
     orderId: newOrder.id,
-    total: validatedTotal
+    total: newOrder.total,
+    couponCode: pricing.appliedCoupon?.code || null
   });
 
   return newOrder;
+}
+
+function moneyStr(v) {
+  return '₹' + Number(v || 0).toLocaleString('en-IN');
 }
 
 export function updateOrderStatus(orderId, nextStatus, note = '', actor) {
@@ -1002,7 +1271,7 @@ export function savePayments(payments, actor) {
 
 // Settings Management
 export function getSettings() {
-  return loadData(DB_KEYS.SETTINGS, {
+  const defaults = {
     storeName: 'OM PRINTS',
     tagline: 'PERSONALISED WITH LOVE',
     phone: '+91 96869 99333',
@@ -1012,6 +1281,10 @@ export function getSettings() {
     whatsappApiConfigured: false,
     email: 'contact@omprints.in',
     gstin: '29ABCDE1234F1Z5',
+    gstRate: 18,
+    pricesIncludeGst: true,
+    deliveryFee: 79,
+    allowNegativeStock: false,
     upiId: 'omprints@okhdfcbank',
     currency: 'INR (₹)',
     address: 'Sy.No.119/3, Beside Sunshine Smart Kids School, Doddathoguru, Electronic City Phase-1, Bangalore – 560100',
@@ -1019,7 +1292,8 @@ export function getSettings() {
     enableOnlinePayment: true,
     enableCashOnDelivery: true,
     minFreeShipping: 999
-  });
+  };
+  return { ...defaults, ...loadData(DB_KEYS.SETTINGS, {}) };
 }
 
 export function saveSettings(settings, actor) {
@@ -1030,18 +1304,818 @@ export function saveSettings(settings, actor) {
   return success;
 }
 
+// Notification Dispatcher with strict deduplication
+export function emitCustomerNotification({ customerEmail, orderId = null, type, title, message, dedupeKey = null }) {
+  if (!customerEmail || !type) return null;
+  const normalized = customerEmail.trim().toLowerCase();
+  const all = getAllNotifications();
+  const effectiveKey = dedupeKey || `${type}:${orderId || ''}:${normalized}`;
+  if (all.some(n => (n.dedupeKey && n.dedupeKey === effectiveKey) || (orderId && n.orderId === orderId && n.type === type && !dedupeKey))) {
+    return null;
+  }
+  const notification = {
+    id: 'NTF-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+    customerEmail: normalized,
+    orderId,
+    type,
+    title,
+    message,
+    dedupeKey: effectiveKey,
+    read: false,
+    createdAt: new Date().toISOString()
+  };
+  saveData(DB_KEYS.NOTIFICATIONS, [notification, ...all]);
+  return notification;
+}
+
+// =========================================================================
+// DYNAMIC CATEGORIES MANAGEMENT (Super Admin Configurable)
+// =========================================================================
+export function getCategories() {
+  const stored = loadData(DB_KEYS.CATEGORIES, null);
+  if (!stored || !Array.isArray(stored) || stored.length === 0) {
+    saveData(DB_KEYS.CATEGORIES, CATEGORIES);
+    return CATEGORIES;
+  }
+  return stored;
+}
+
+export function addCategory(name, actor) {
+  if (!actor || actor.role !== 'admin') throw new Error('Unauthorized: Super Admin required.');
+  const clean = String(name || '').trim();
+  if (!clean) throw new Error('Category name cannot be empty.');
+  const list = getCategories();
+  if (list.some(c => c.toLowerCase() === clean.toLowerCase())) throw new Error(`Category "${clean}" already exists.`);
+  const next = [...list, clean];
+  saveData(DB_KEYS.CATEGORIES, next);
+  logAudit('ADD_CATEGORY', actor, { category: clean });
+  return next;
+}
+
+export function deleteCategory(name, actor) {
+  if (!actor || actor.role !== 'admin') throw new Error('Unauthorized: Super Admin required.');
+  if (name === 'All Products') throw new Error('Cannot remove "All Products".');
+  const next = getCategories().filter(c => c !== name);
+  saveData(DB_KEYS.CATEGORIES, next);
+  logAudit('DELETE_CATEGORY', actor, { category: name });
+  return next;
+}
+
+// =========================================================================
+// COUPONS & DISCOUNTS MANAGEMENT
+// =========================================================================
+const SEED_COUPONS = [
+  { code: 'OM10', type: 'percent', value: 10, minOrder: 499, maxDiscount: 500, active: true, desc: '10% Off orders ₹499+' },
+  { code: 'WELCOME100', type: 'flat', value: 100, minOrder: 799, maxDiscount: 100, active: true, desc: '₹100 Off orders ₹799+' },
+  { code: 'BULK15', type: 'percent', value: 15, minOrder: 2500, maxDiscount: 1500, active: true, desc: '15% Off bulk orders ₹2,500+' }
+];
+
+export function getCoupons() {
+  const stored = loadData(DB_KEYS.COUPONS, null);
+  if (!stored || !Array.isArray(stored)) {
+    saveData(DB_KEYS.COUPONS, SEED_COUPONS);
+    return SEED_COUPONS;
+  }
+  return stored;
+}
+
+export function saveCoupon(coupon, actor) {
+  if (!actor || actor.role !== 'admin') throw new Error('Unauthorized: Super Admin required.');
+  const cleanCode = String(coupon.code || '').trim().toUpperCase();
+  if (!cleanCode) throw new Error('Coupon code is required.');
+  const list = getCoupons();
+  const normalized = {
+    code: cleanCode,
+    type: coupon.type === 'flat' ? 'flat' : 'percent',
+    value: Math.max(0, Number(coupon.value) || 0),
+    minOrder: Math.max(0, Number(coupon.minOrder) || 0),
+    maxDiscount: Math.max(0, Number(coupon.maxDiscount) || 0),
+    active: coupon.active !== false,
+    desc: coupon.desc || ''
+  };
+  const exists = list.some(c => c.code === cleanCode);
+  const next = exists ? list.map(c => (c.code === cleanCode ? normalized : c)) : [normalized, ...list];
+  saveData(DB_KEYS.COUPONS, next);
+  logAudit('SAVE_COUPON', actor, { code: cleanCode });
+  return next;
+}
+
+export function deleteCoupon(code, actor) {
+  if (!actor || actor.role !== 'admin') throw new Error('Unauthorized: Super Admin required.');
+  const next = getCoupons().filter(c => c.code !== code);
+  saveData(DB_KEYS.COUPONS, next);
+  logAudit('DELETE_COUPON', actor, { code });
+  return next;
+}
+
+export function validateCoupon(code, subtotal = 0) {
+  const clean = String(code || '').trim().toUpperCase();
+  if (!clean) return { valid: false, reason: 'Enter a coupon code.', discountAmount: 0 };
+  const match = getCoupons().find(c => c.code === clean && c.active !== false);
+  if (!match) return { valid: false, reason: `Coupon "${clean}" is invalid or inactive.`, discountAmount: 0 };
+  if (subtotal < Number(match.minOrder || 0)) {
+    return { valid: false, reason: `Minimum order ₹${match.minOrder} required for ${clean}.`, discountAmount: 0 };
+  }
+  let discount = match.type === 'flat' ? Number(match.value) : Math.round((subtotal * Number(match.value)) / 100);
+  if (match.maxDiscount > 0) discount = Math.min(discount, Number(match.maxDiscount));
+  discount = Math.min(discount, subtotal);
+  return { valid: true, coupon: match, discountAmount: discount, reason: `${clean} applied (-₹${discount})` };
+}
+
+// =========================================================================
+// DIGITAL PROOFS, CUSTOMER APPROVAL & 19-STAGE PRODUCTION + QUALITY CONTROL
+// =========================================================================
+export function submitDesignProof(orderId, { proofDataUrl = '', proofName = 'Digital Proof', versionNote = '' }, actor) {
+  if (!actor || actor.role !== 'admin') throw new Error('Unauthorized: Super Admin required to send design proofs.');
+  const orders = getOrders();
+  const target = orders.find(o => o.id === orderId);
+  if (!target) throw new Error(`Order ${orderId} not found.`);
+
+  const nextVersion = (target.designProofs?.length || 0) + 1;
+  const nowIso = new Date().toISOString();
+  const proofEntry = {
+    id: 'PRF-' + Date.now() + '-' + nextVersion,
+    version: nextVersion,
+    proofDataUrl: proofDataUrl || target.items?.[0]?.photos?.[0]?.previewData || target.items?.[0]?.image || '',
+    proofName,
+    versionNote: versionNote || `Digital Proof v${nextVersion} prepared by OM PRINTS`,
+    uploadedBy: actor.email,
+    createdAt: nowIso,
+    status: 'Awaiting Customer Approval',
+    customerComment: '',
+    respondedAt: null
+  };
+
+  const timelineEntry = {
+    status: target.status,
+    stage: 'Customer Approval Pending',
+    timestamp: nowIso,
+    note: `Digital Proof v${nextVersion} sent for customer approval`
+  };
+
+  const nextOrders = orders.map(o =>
+    o.id === orderId
+      ? {
+          ...o,
+          productionStage: 'Customer Approval Pending',
+          designApprovalStatus: 'Awaiting Approval',
+          designProofs: [proofEntry, ...(o.designProofs || [])],
+          timeline: [...(o.timeline || []), timelineEntry]
+        }
+      : o
+  );
+
+  saveData(DB_KEYS.ORDERS, nextOrders);
+  emitCustomerNotification({
+    customerEmail: target.email,
+    orderId: target.id,
+    type: 'PROOF_READY',
+    dedupeKey: `PROOF_READY:${target.id}:v${nextVersion}`,
+    title: 'Digital Proof Ready for Review',
+    message: `Digital Proof v${nextVersion} is ready for your approval on Order #${target.id}.`
+  });
+  logAudit('SUBMIT_DESIGN_PROOF', actor, { orderId, version: nextVersion });
+  return nextOrders;
+}
+
+export function respondToDesignProof(orderId, proofId, { decision, comment = '' }, actor) {
+  const orders = getOrders();
+  const target = orders.find(o => o.id === orderId);
+  if (!target) throw new Error('Order not found.');
+  if (!actor || (actor.role !== 'admin' && (target.email || '').toLowerCase() !== (actor.email || '').toLowerCase())) {
+    throw new Error('Access denied: you can only review proofs for your own orders.');
+  }
+  if (!['Approved', 'Revision Requested'].includes(decision)) {
+    throw new Error('Invalid proof decision.');
+  }
+
+  const nowIso = new Date().toISOString();
+  const nextStage = decision === 'Approved' ? 'Design Approved' : 'Design Under Review';
+  const nextProofs = (target.designProofs || []).map(p =>
+    p.id === proofId ? { ...p, status: decision, customerComment: comment, respondedAt: nowIso, respondedBy: actor.email } : p
+  );
+
+  const timelineEntry = {
+    status: target.status,
+    stage: nextStage,
+    timestamp: nowIso,
+    note:
+      decision === 'Approved'
+        ? `Customer approved digital proof${comment ? ': ' + comment : ''}`
+        : `Customer requested design revision${comment ? ': ' + comment : ''}`
+  };
+
+  const nextOrders = orders.map(o =>
+    o.id === orderId
+      ? {
+          ...o,
+          designApprovalStatus: decision,
+          designApprovedAt: decision === 'Approved' ? nowIso : o.designApprovedAt,
+          productionStage: nextStage,
+          designProofs: nextProofs,
+          timeline: [...(o.timeline || []), timelineEntry]
+        }
+      : o
+  );
+
+  saveData(DB_KEYS.ORDERS, nextOrders);
+  emitCustomerNotification({
+    customerEmail: target.email,
+    orderId: target.id,
+    type: decision === 'Approved' ? 'DESIGN_APPROVED' : 'DESIGN_REVISION',
+    dedupeKey: `${decision}:${target.id}:${proofId}`,
+    title: decision === 'Approved' ? 'Design Approved' : 'Design Revision Requested',
+    message:
+      decision === 'Approved'
+        ? `Your design proof for Order #${target.id} is approved for production.`
+        : `Revision request recorded for Order #${target.id}. Our studio will update your proof.`
+  });
+  logAudit('RESPOND_DESIGN_PROOF', actor, { orderId, proofId, decision });
+  return nextOrders;
+}
+
+const PRODUCTION_EXECUTION_STAGES = [
+  'Production Queued',
+  'Printing in Progress',
+  'Printing Completed',
+  'Cutting and Finishing',
+  'Packaging',
+  'Ready for Dispatch'
+];
+
+export function updateOrderProductionStage(orderId, stage, { note = '', isInternal = false, machineId = null, trackingNumber = null, expectedDeliveryDate = null } = {}, actor) {
+  if (!actor || actor.role !== 'admin') throw new Error('Unauthorized: Super Admin required.');
+  const orders = getOrders();
+  const target = orders.find(o => o.id === orderId);
+  if (!target) throw new Error(`Order ${orderId} not found.`);
+
+  // Enforce Design Approval gate before starting production when custom proof was requested/awaiting
+  if (
+    PRODUCTION_EXECUTION_STAGES.includes(stage) &&
+    (target.designApprovalStatus === 'Awaiting Approval' || target.designApprovalStatus === 'Revision Requested')
+  ) {
+    throw new Error('Cannot start production before customer approves the pending digital proof.');
+  }
+
+  // Enforce QC Passed gate before Ready for Dispatch if QC failed
+  if (stage === 'Ready for Dispatch' && target.qualityCheck && target.qualityCheck.passed === false) {
+    throw new Error('Quality Control check failed. Please complete rework and pass QC before marking Ready for Dispatch.');
+  }
+
+  // Map 19 production stage cleanly to top-level ORDER_STATUSES
+  let topStatus = target.status;
+  if (stage === 'Order Confirmed' || stage === 'Design Approved') topStatus = 'Confirmed';
+  else if (['Production Queued', 'Printing in Progress', 'Printing Completed', 'Cutting and Finishing', 'Quality Checking', 'Rework Required', 'Packaging'].includes(stage)) {
+    topStatus = 'In Production';
+  } else if (stage === 'Ready for Dispatch') topStatus = 'Ready to Dispatch';
+  else if (stage === 'Shipped') topStatus = 'Shipped';
+  else if (stage === 'Delivered' || stage === 'Completed') topStatus = 'Delivered';
+  else if (stage === 'Cancelled') topStatus = 'Cancelled';
+
+  const nowIso = new Date().toISOString();
+  const customerTimeline = isInternal
+    ? target.timeline || []
+    : [...(target.timeline || []), { status: topStatus, stage, timestamp: nowIso, note: note || `Stage updated to ${stage}` }];
+
+  const nextInternal = isInternal
+    ? [{ timestamp: nowIso, author: actor.email, stage, note }, ...(target.internalRemarks || [])]
+    : target.internalRemarks || [];
+
+  const nextOrders = orders.map(o =>
+    o.id === orderId
+      ? {
+          ...o,
+          status: topStatus,
+          productionStage: stage,
+          assignedMachineId: machineId || o.assignedMachineId || null,
+          trackingNumber: trackingNumber !== null ? trackingNumber : o.trackingNumber || '',
+          expectedDeliveryDate: expectedDeliveryDate !== null ? expectedDeliveryDate : o.expectedDeliveryDate || '',
+          timeline: customerTimeline,
+          internalRemarks: nextInternal
+        }
+      : o
+  );
+
+  saveData(DB_KEYS.ORDERS, nextOrders);
+  if (!isInternal && ['Printing in Progress', 'Ready for Dispatch', 'Shipped', 'Delivered'].includes(stage)) {
+    emitCustomerNotification({
+      customerEmail: target.email,
+      orderId: target.id,
+      type: `STAGE_${stage.toUpperCase().replace(/\s+/g, '_')}`,
+      dedupeKey: `STAGE:${target.id}:${stage}`,
+      title: `Order Update: ${stage}`,
+      message: `Order #${target.id} is now ${stage}.`
+    });
+  }
+  logAudit('UPDATE_PRODUCTION_STAGE', actor, { orderId, stage, isInternal, machineId });
+  return nextOrders;
+}
+
+export function recordQualityCheck(orderId, { checklist = {}, passed, remarks = '', reworkRequired = false }, actor) {
+  if (!actor || actor.role !== 'admin') throw new Error('Unauthorized: Super Admin required.');
+  const orders = getOrders();
+  const target = orders.find(o => o.id === orderId);
+  if (!target) throw new Error(`Order ${orderId} not found.`);
+
+  const nowIso = new Date().toISOString();
+  const qcRecord = {
+    passed: Boolean(passed) && !reworkRequired,
+    reworkRequired: Boolean(reworkRequired),
+    checklist,
+    remarks,
+    checkedBy: actor.email,
+    checkedAt: nowIso
+  };
+  const nextStage = qcRecord.passed ? 'Packaging' : 'Rework Required';
+
+  const nextOrders = orders.map(o =>
+    o.id === orderId
+      ? {
+          ...o,
+          qualityCheck: qcRecord,
+          productionStage: nextStage,
+          status: 'In Production',
+          timeline: [
+            ...(o.timeline || []),
+            {
+              status: 'In Production',
+              stage: nextStage,
+              timestamp: nowIso,
+              note: qcRecord.passed ? 'Quality check passed; moving to packaging' : 'Quality check flagged rework'
+            }
+          ]
+        }
+      : o
+  );
+  saveData(DB_KEYS.ORDERS, nextOrders);
+  logAudit('QUALITY_CHECK', actor, { orderId, passed: qcRecord.passed, nextStage });
+  return nextOrders;
+}
+
+export function getCustomerOrderTracking(orderId, actor) {
+  const order = getOrders().find(o => o.id === orderId);
+  if (!order) return null;
+  if (!actor || (actor.role !== 'admin' && (order.email || '').toLowerCase() !== (actor.email || '').toLowerCase())) {
+    throw new Error('Access denied: cannot view another customer order.');
+  }
+  // Never expose private internalRemarks to customers
+  const { internalRemarks, ...safeOrder } = order;
+  return actor.role === 'admin' ? order : safeOrder;
+}
+
+// =========================================================================
+// INVENTORY, STOCK TRANSACTIONS & SUPPLIERS
+// =========================================================================
+const SEED_INVENTORY = [
+  { id: 'INV-PAPER-450', name: '450 GSM Velvet Art Card', category: 'Paper', unit: 'sheets', stock: 1200, minLevel: 250, unitCost: 6, supplierId: 'SUP-01' },
+  { id: 'INV-INK-CMYK', name: 'Archival CMYK UV Ink Set', category: 'Ink', unit: 'liters', stock: 24, minLevel: 6, unitCost: 1450, supplierId: 'SUP-02' },
+  { id: 'INV-MDF-8MM', name: '8mm High-Density MDF Board', category: 'Other Printing Supplies', unit: 'sheets', stock: 180, minLevel: 40, unitCost: 220, supplierId: 'SUP-01' },
+  { id: 'INV-ACR-8MM', name: '8mm Crystal Cast Acrylic Sheet', category: 'Other Printing Supplies', unit: 'sheets', stock: 65, minLevel: 15, unitCost: 680, supplierId: 'SUP-02' },
+  { id: 'INV-LAM-MATTE', name: 'Velvet Matte Lamination Roll', category: 'Lamination Materials', unit: 'rolls', stock: 14, minLevel: 4, unitCost: 950, supplierId: 'SUP-01' },
+  { id: 'INV-BOX-CORR', name: 'Protective Frame Corrugated Mailer', category: 'Packaging Materials', unit: 'boxes', stock: 340, minLevel: 60, unitCost: 28, supplierId: 'SUP-01' }
+];
+
+const SEED_SUPPLIERS = [
+  { id: 'SUP-01', name: 'Sri Balaji Paper & Frame Boards', contact: '+91 98450 11223', city: 'Bengaluru', materials: 'Art Paper, MDF Boards, Lamination, Packaging' },
+  { id: 'SUP-02', name: 'Apex UV Inks & Cast Acrylics', contact: '+91 99001 44556', city: 'Bengaluru', materials: 'UV Inks, Cast Acrylic, Vinyl Media' }
+];
+
+export function getInventory() {
+  const stored = loadData(DB_KEYS.INVENTORY, null);
+  if (!stored || !Array.isArray(stored)) {
+    saveData(DB_KEYS.INVENTORY, SEED_INVENTORY);
+    return SEED_INVENTORY;
+  }
+  return stored;
+}
+
+export function saveInventoryItem(item, actor) {
+  if (!actor || actor.role !== 'admin') throw new Error('Unauthorized: Super Admin required.');
+  const list = getInventory();
+  const id = item.id || 'INV-' + Date.now();
+  const clean = { ...item, id, stock: Math.max(0, Number(item.stock) || 0), minLevel: Math.max(0, Number(item.minLevel) || 0), unitCost: Math.max(0, Number(item.unitCost) || 0) };
+  const exists = list.some(i => i.id === id);
+  const next = exists ? list.map(i => (i.id === id ? clean : i)) : [clean, ...list];
+  saveData(DB_KEYS.INVENTORY, next);
+  logAudit('SAVE_INVENTORY_ITEM', actor, { id, name: clean.name, stock: clean.stock });
+  return next;
+}
+
+export function getStockTransactions() {
+  return loadData(DB_KEYS.STOCK_TX, []);
+}
+
+export function recordStockTransaction({ itemId, type, qty, orderId = '', note = '' }, actor) {
+  if (!actor || actor.role !== 'admin') throw new Error('Unauthorized: Super Admin required.');
+  const deltaQty = Math.abs(Number(qty) || 0);
+  if (deltaQty <= 0) throw new Error('Transaction quantity must be greater than 0.');
+  const list = getInventory();
+  const target = list.find(i => i.id === itemId);
+  if (!target) throw new Error('Inventory item not found.');
+
+  const settingsObj = getSettings();
+  const signedDelta = type === 'OUT' ? -deltaQty : deltaQty;
+  const nextStock = Number(target.stock) + signedDelta;
+  if (nextStock < 0 && !settingsObj.allowNegativeStock) {
+    throw new Error(`Insufficient stock for "${target.name}" (available: ${target.stock} ${target.unit}).`);
+  }
+
+  const nextInventory = list.map(i => (i.id === itemId ? { ...i, stock: nextStock } : i));
+  saveData(DB_KEYS.INVENTORY, nextInventory);
+
+  const tx = {
+    id: 'TX-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+    itemId,
+    itemName: target.name,
+    type: type === 'OUT' ? 'OUT' : 'IN',
+    qty: deltaQty,
+    resultingStock: nextStock,
+    orderId,
+    note,
+    actor: actor.email,
+    timestamp: new Date().toISOString()
+  };
+  saveData(DB_KEYS.STOCK_TX, [tx, ...getStockTransactions()].slice(0, 500));
+  logAudit('STOCK_TRANSACTION', actor, { itemId, type: tx.type, qty: deltaQty, resultingStock: nextStock });
+  return { inventory: nextInventory, transaction: tx };
+}
+
+export function getSuppliers() {
+  const stored = loadData(DB_KEYS.SUPPLIERS, null);
+  if (!stored || !Array.isArray(stored)) {
+    saveData(DB_KEYS.SUPPLIERS, SEED_SUPPLIERS);
+    return SEED_SUPPLIERS;
+  }
+  return stored;
+}
+
+export function saveSupplier(supplier, actor) {
+  if (!actor || actor.role !== 'admin') throw new Error('Unauthorized: Super Admin required.');
+  const list = getSuppliers();
+  const id = supplier.id || 'SUP-' + Date.now();
+  const clean = { ...supplier, id };
+  const exists = list.some(s => s.id === id);
+  const next = exists ? list.map(s => (s.id === id ? clean : s)) : [clean, ...list];
+  saveData(DB_KEYS.SUPPLIERS, next);
+  logAudit('SAVE_SUPPLIER', actor, { id, name: clean.name });
+  return next;
+}
+
+// =========================================================================
+// MACHINE MANAGEMENT
+// =========================================================================
+const SEED_MACHINES = [
+  { id: 'MCH-01', name: 'Roland TrueVIS UV Flatbed', category: 'Acrylic & Rigid UV Printer', status: 'Available', capacityPerDay: '120 sq.ft', lastMaintenance: '2026-11-15', maintenanceLog: [] },
+  { id: 'MCH-02', name: 'Canon imagePROGRAF PRO-4100', category: 'Fine Art Photo Press', status: 'Available', capacityPerDay: '250 prints', lastMaintenance: '2026-11-22', maintenanceLog: [] },
+  { id: 'MCH-03', name: 'CNC Contour Router & Laser Cutter', category: 'MDF & Sunboard Die-Cutter', status: 'Available', capacityPerDay: '80 frames', lastMaintenance: '2026-11-10', maintenanceLog: [] }
+];
+
+export function getMachines() {
+  const stored = loadData(DB_KEYS.MACHINES, null);
+  if (!stored || !Array.isArray(stored)) {
+    saveData(DB_KEYS.MACHINES, SEED_MACHINES);
+    return SEED_MACHINES;
+  }
+  return stored;
+}
+
+export function saveMachine(machine, actor) {
+  if (!actor || actor.role !== 'admin') throw new Error('Unauthorized: Super Admin required.');
+  const list = getMachines();
+  const id = machine.id || 'MCH-' + Date.now();
+  const clean = { maintenanceLog: [], ...machine, id };
+  const exists = list.some(m => m.id === id);
+  const next = exists ? list.map(m => (m.id === id ? clean : m)) : [clean, ...list];
+  saveData(DB_KEYS.MACHINES, next);
+  logAudit('SAVE_MACHINE', actor, { id, name: clean.name, status: clean.status });
+  return next;
+}
+
+export function recordMachineMaintenance(machineId, { type = 'Routine Maintenance', note = '', nextStatus = 'Available' }, actor) {
+  if (!actor || actor.role !== 'admin') throw new Error('Unauthorized: Super Admin required.');
+  const nowIso = new Date().toISOString();
+  const next = getMachines().map(m => {
+    if (m.id !== machineId) return m;
+    const entry = { id: 'MNT-' + Date.now(), type, note, actor: actor.email, date: nowIso };
+    return { ...m, status: nextStatus, lastMaintenance: nowIso.slice(0, 10), maintenanceLog: [entry, ...(m.maintenanceLog || [])] };
+  });
+  saveData(DB_KEYS.MACHINES, next);
+  logAudit('MACHINE_MAINTENANCE', actor, { machineId, type, nextStatus });
+  return next;
+}
+
+// =========================================================================
+// QUOTATIONS MANAGEMENT (Customer Request -> Admin Quote -> Convert to Order)
+// =========================================================================
+export function getQuotations(requester = null) {
+  const all = loadData(DB_KEYS.QUOTATIONS, []);
+  if (!requester || requester.role === 'admin') return all;
+  const email = (requester.email || '').trim().toLowerCase();
+  return all.filter(q => (q.customerEmail || '').toLowerCase() === email);
+}
+
+export function createQuotationRequest(reqData, actor) {
+  if (!actor) throw new Error('Please sign in to submit a quotation request.');
+  const all = loadData(DB_KEYS.QUOTATIONS, []);
+  const nowIso = new Date().toISOString();
+  const quote = {
+    id: 'QUO-' + (100 + all.length + 1) + '-' + Math.floor(10 + Math.random() * 90),
+    customerName: reqData.customerName || actor.name,
+    customerEmail: (reqData.customerEmail || actor.email).trim().toLowerCase(),
+    customerPhone: reqData.customerPhone || actor.phone || '',
+    productId: reqData.productId || 'CUSTOM',
+    productName: reqData.productName || 'Custom Print Requirement',
+    quantity: Math.max(1, Number(reqData.quantity) || 1),
+    specifications: reqData.specifications || '',
+    referenceFileName: reqData.referenceFileName || '',
+    status: 'Requested',
+    materialCost: 0,
+    productionCost: 0,
+    discount: 0,
+    gstRate: Number(getSettings().gstRate ?? 18),
+    deliveryCharge: 0,
+    quotedTotal: 0,
+    adminRemarks: '',
+    convertedOrderId: null,
+    createdAt: nowIso,
+    updatedAt: nowIso
+  };
+  saveData(DB_KEYS.QUOTATIONS, [quote, ...all]);
+  logAudit('CREATE_QUOTATION_REQUEST', actor, { quoteId: quote.id, productName: quote.productName });
+  return quote;
+}
+
+export function prepareQuotation(quoteId, { materialCost = 0, productionCost = 0, discount = 0, deliveryCharge = 0, gstRate = 18, adminRemarks = '' }, actor) {
+  if (!actor || actor.role !== 'admin') throw new Error('Unauthorized: Super Admin required.');
+  const all = loadData(DB_KEYS.QUOTATIONS, []);
+  const target = all.find(q => q.id === quoteId);
+  if (!target) throw new Error('Quotation not found.');
+
+  const base = Math.max(0, Number(materialCost) + Number(productionCost) - Number(discount));
+  const gstAmount = Math.round((base * Number(gstRate)) / 100);
+  const quotedTotal = base + gstAmount + Math.max(0, Number(deliveryCharge));
+  const nowIso = new Date().toISOString();
+
+  const next = all.map(q =>
+    q.id === quoteId
+      ? {
+          ...q,
+          materialCost: Number(materialCost),
+          productionCost: Number(productionCost),
+          discount: Number(discount),
+          gstRate: Number(gstRate),
+          gstAmount,
+          deliveryCharge: Number(deliveryCharge),
+          quotedTotal,
+          adminRemarks,
+          status: 'Quoted',
+          updatedAt: nowIso
+        }
+      : q
+  );
+  saveData(DB_KEYS.QUOTATIONS, next);
+  emitCustomerNotification({
+    customerEmail: target.customerEmail,
+    orderId: quoteId,
+    type: 'QUOTATION_READY',
+    dedupeKey: `QUOTATION_READY:${quoteId}:${quotedTotal}`,
+    title: 'Quotation Ready',
+    message: `Your custom quotation #${quoteId} is ready (${moneyStr(quotedTotal)} incl. GST).`
+  });
+  logAudit('PREPARE_QUOTATION', actor, { quoteId, quotedTotal });
+  return next;
+}
+
+export function respondToQuotation(quoteId, decision, comment = '', actor) {
+  const all = loadData(DB_KEYS.QUOTATIONS, []);
+  const target = all.find(q => q.id === quoteId);
+  if (!target) throw new Error('Quotation not found.');
+  if (!actor || (actor.role !== 'admin' && (target.customerEmail || '').toLowerCase() !== (actor.email || '').toLowerCase())) {
+    throw new Error('Access denied.');
+  }
+  if (!['Accepted', 'Rejected'].includes(decision)) throw new Error('Invalid decision.');
+  const next = all.map(q =>
+    q.id === quoteId ? { ...q, status: decision, customerComment: comment, updatedAt: new Date().toISOString() } : q
+  );
+  saveData(DB_KEYS.QUOTATIONS, next);
+  logAudit('RESPOND_QUOTATION', actor, { quoteId, decision });
+  return next;
+}
+
+export function convertQuotationToOrder(quoteId, actor) {
+  if (!actor || actor.role !== 'admin') throw new Error('Unauthorized: Super Admin required.');
+  const all = loadData(DB_KEYS.QUOTATIONS, []);
+  const target = all.find(q => q.id === quoteId);
+  if (!target) throw new Error('Quotation not found.');
+  if (target.convertedOrderId) {
+    throw new Error(`Quotation ${quoteId} has already been converted to Order #${target.convertedOrderId}.`);
+  }
+  if (target.status !== 'Accepted') {
+    throw new Error('Customer must accept the quotation before converting it into an order.');
+  }
+
+  const nowIso = new Date().toISOString();
+  const orders = getOrders();
+  const orderId = 'OM-Q-' + (1000 + orders.length + 1);
+  const newOrder = {
+    id: orderId,
+    invoiceNumber: 'INV-' + orderId,
+    quotationId: quoteId,
+    customer: target.customerName,
+    email: target.customerEmail,
+    phone: target.customerPhone,
+    address: 'Custom Quotation Address',
+    city: 'Bengaluru',
+    pin: '560100',
+    method: 'UPI / Online payment',
+    date: nowIso,
+    status: 'Confirmed',
+    productionStage: 'Order Confirmed',
+    designApprovalStatus: 'Not Required',
+    paymentStatus: 'Pending Verification',
+    timeline: [{ status: 'Confirmed', stage: 'Order Confirmed', timestamp: nowIso, note: `Converted from accepted Quotation #${quoteId}` }],
+    items: [
+      {
+        uid: 'QITEM-' + Date.now(),
+        id: target.productId || 'CUSTOM',
+        name: target.productName,
+        qty: target.quantity,
+        price: Math.round(target.quotedTotal / Math.max(1, target.quantity)),
+        size: target.specifications || 'Custom Quote',
+        photos: []
+      }
+    ],
+    total: target.quotedTotal
+  };
+
+  saveData(DB_KEYS.ORDERS, [newOrder, ...orders]);
+  const nextQuotes = all.map(q => (q.id === quoteId ? { ...q, convertedOrderId: orderId, status: 'Converted', updatedAt: nowIso } : q));
+  saveData(DB_KEYS.QUOTATIONS, nextQuotes);
+  emitCustomerNotification({
+    customerEmail: target.customerEmail,
+    orderId,
+    type: 'QUOTATION_CONVERTED',
+    title: 'Quotation Converted to Order',
+    message: `Accepted Quotation #${quoteId} is now Order #${orderId}.`
+  });
+  logAudit('CONVERT_QUOTATION_TO_ORDER', actor, { quoteId, orderId });
+  return newOrder;
+}
+
+// =========================================================================
+// EXPENSES & ORDER-WISE / BUSINESS PROFITABILITY
+// =========================================================================
+export const EXPENSE_CATEGORIES = [
+  'Paper expenses',
+  'Ink expenses',
+  'Printing expenses',
+  'Packaging expenses',
+  'Delivery expenses',
+  'Machine maintenance',
+  'Operational expenses',
+  'Other business expenses'
+];
+
+export function getExpenses() {
+  return loadData(DB_KEYS.EXPENSES, []);
+}
+
+export function addExpense(expense, actor) {
+  if (!actor || actor.role !== 'admin') throw new Error('Unauthorized: Super Admin required.');
+  const clean = {
+    id: 'EXP-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5),
+    category: expense.category || 'Operational expenses',
+    date: expense.date || new Date().toISOString().slice(0, 10),
+    amount: Math.max(0, Number(expense.amount) || 0),
+    paymentMethod: expense.paymentMethod || 'UPI / Bank',
+    reference: expense.reference || '',
+    orderId: expense.orderId || '',
+    note: expense.note || '',
+    createdBy: actor.email,
+    createdAt: new Date().toISOString()
+  };
+  const next = [clean, ...getExpenses()];
+  saveData(DB_KEYS.EXPENSES, next);
+  logAudit('ADD_EXPENSE', actor, { id: clean.id, amount: clean.amount, orderId: clean.orderId });
+  return next;
+}
+
+export function deleteExpense(id, actor) {
+  if (!actor || actor.role !== 'admin') throw new Error('Unauthorized: Super Admin required.');
+  const next = getExpenses().filter(e => e.id !== id);
+  saveData(DB_KEYS.EXPENSES, next);
+  logAudit('DELETE_EXPENSE', actor, { id });
+  return next;
+}
+
+export function computeOrderProfitability(orderId) {
+  const order = getOrders().find(o => o.id === orderId);
+  if (!order) return null;
+  const revenue = Number(order.total || 0);
+  const linkedActualExpenses = getExpenses()
+    .filter(e => e.orderId === orderId)
+    .reduce((s, e) => s + Number(e.amount || 0), 0);
+  const estimatedMaterialCost = Math.round(revenue * 0.35);
+  const estimatedProductionCost = Math.round(revenue * 0.15);
+  const hasActual = linkedActualExpenses > 0;
+  const costUsed = hasActual ? linkedActualExpenses : estimatedMaterialCost + estimatedProductionCost;
+  return {
+    orderId,
+    revenue,
+    estimatedMaterialCost,
+    estimatedProductionCost,
+    actualRecordedExpenses: linkedActualExpenses,
+    costBasis: hasActual ? 'actual' : 'estimated',
+    netProfit: revenue - costUsed
+  };
+}
+
+export function computeBusinessProfitability() {
+  const activeOrders = getOrders().filter(o => o.status !== 'Cancelled');
+  const totalRevenue = activeOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+  const totalExpenses = getExpenses().reduce((s, e) => s + Number(e.amount || 0), 0);
+  return {
+    totalRevenue,
+    totalExpenses,
+    netProfit: totalRevenue - totalExpenses
+  };
+}
+
+// =========================================================================
+// SAVED CUSTOM DESIGNS (Online Design Studio Persistence)
+// =========================================================================
+export function getSavedDesigns(requester = null) {
+  const all = loadData(DB_KEYS.SAVED_DESIGNS, []);
+  if (!requester || requester.role === 'admin') return all;
+  const email = (requester.email || '').trim().toLowerCase();
+  return all.filter(d => (d.ownerEmail || '').toLowerCase() === email);
+}
+
+export function saveCustomDesign(design, actor) {
+  const ownerEmail = (actor?.email || design.ownerEmail || 'guest').trim().toLowerCase();
+  const id = design.id || 'DSN-' + Date.now() + '-' + Math.random().toString(36).slice(2, 5);
+  const clean = {
+    ...design,
+    id,
+    ownerEmail,
+    updatedAt: new Date().toISOString(),
+    createdAt: design.createdAt || new Date().toISOString()
+  };
+  const all = loadData(DB_KEYS.SAVED_DESIGNS, []);
+  const exists = all.some(d => d.id === id);
+  const next = exists ? all.map(d => (d.id === id ? clean : d)) : [clean, ...all];
+  saveData(DB_KEYS.SAVED_DESIGNS, next);
+  return clean;
+}
+
+export function deleteCustomDesign(designId, actor) {
+  const all = loadData(DB_KEYS.SAVED_DESIGNS, []);
+  const target = all.find(d => d.id === designId);
+  if (!target) return all;
+  if (actor?.role !== 'admin' && (target.ownerEmail || '').toLowerCase() !== (actor?.email || '').toLowerCase()) {
+    throw new Error('Access denied: cannot delete another customer design.');
+  }
+  const next = all.filter(d => d.id !== designId);
+  saveData(DB_KEYS.SAVED_DESIGNS, next);
+  return next;
+}
+
+// Customer CRM Notes
+export function addCustomerNote(email, noteText, actor) {
+  if (!actor || actor.role !== 'admin') throw new Error('Unauthorized: Super Admin required.');
+  const normalized = (email || '').trim().toLowerCase();
+  const accounts = getAccounts();
+  const next = accounts.map(a => {
+    if (a.email.toLowerCase() !== normalized) return a;
+    const notes = [{ id: 'NOTE-' + Date.now(), text: noteText, author: actor.email, date: new Date().toISOString() }, ...(a.crmNotes || [])];
+    return { ...a, crmNotes: notes };
+  });
+  saveData(DB_KEYS.ACCOUNTS, next);
+  logAudit('ADD_CRM_NOTE', actor, { targetEmail: normalized });
+  return next;
+}
+
 // Full Database Export and Import for Backups
 export function exportDatabaseBackup() {
   const data = {
     version: '2.1.0',
     exportDate: new Date().toISOString(),
     products: getProducts(),
+    categories: getCategories(),
     orders: getOrders(),
     accounts: getAccounts(),
     payments: getPayments(),
     samples: getSamples(),
     notifications: getAllNotifications(),
     customSizeRequests: getCustomSizeRequests(),
+    coupons: getCoupons(),
+    inventory: getInventory(),
+    stockTransactions: getStockTransactions(),
+    suppliers: getSuppliers(),
+    machines: getMachines(),
+    quotations: loadData(DB_KEYS.QUOTATIONS, []),
+    expenses: getExpenses(),
+    savedDesigns: loadData(DB_KEYS.SAVED_DESIGNS, []),
     settings: getSettings(),
     audit: getAuditLogs()
   };
@@ -1055,12 +2129,21 @@ export function importDatabaseBackup(jsonString, actor) {
       throw new Error('Invalid backup file format.');
     }
     saveData(DB_KEYS.PRODUCTS, data.products);
+    if (Array.isArray(data.categories)) saveData(DB_KEYS.CATEGORIES, data.categories);
     saveData(DB_KEYS.ORDERS, data.orders);
     if (Array.isArray(data.accounts)) saveData(DB_KEYS.ACCOUNTS, data.accounts);
     if (Array.isArray(data.payments)) saveData(DB_KEYS.PAYMENTS, data.payments);
     if (Array.isArray(data.samples)) saveData(DB_KEYS.SAMPLES, data.samples);
     if (Array.isArray(data.notifications)) saveData(DB_KEYS.NOTIFICATIONS, data.notifications);
     if (Array.isArray(data.customSizeRequests)) saveData(DB_KEYS.CUSTOM_SIZES, data.customSizeRequests);
+    if (Array.isArray(data.coupons)) saveData(DB_KEYS.COUPONS, data.coupons);
+    if (Array.isArray(data.inventory)) saveData(DB_KEYS.INVENTORY, data.inventory);
+    if (Array.isArray(data.stockTransactions)) saveData(DB_KEYS.STOCK_TX, data.stockTransactions);
+    if (Array.isArray(data.suppliers)) saveData(DB_KEYS.SUPPLIERS, data.suppliers);
+    if (Array.isArray(data.machines)) saveData(DB_KEYS.MACHINES, data.machines);
+    if (Array.isArray(data.quotations)) saveData(DB_KEYS.QUOTATIONS, data.quotations);
+    if (Array.isArray(data.expenses)) saveData(DB_KEYS.EXPENSES, data.expenses);
+    if (Array.isArray(data.savedDesigns)) saveData(DB_KEYS.SAVED_DESIGNS, data.savedDesigns);
     if (data.settings) saveData(DB_KEYS.SETTINGS, data.settings);
     logAudit('IMPORT_BACKUP', actor, { exportDate: data.exportDate });
     return true;

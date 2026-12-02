@@ -3,7 +3,8 @@ import {
   LayoutDashboard, ShoppingBag, Boxes, Users, Wallet, BarChart3, Settings,
   LogOut, Search, Plus, Trash2, Edit3, Eye, Download, Upload, CheckCircle2,
   ArrowUpRight, FileText, RefreshCw, AlertCircle, X, Phone, Mail, Activity,
-  PackageCheck, Ruler, Image as ImageIcon, Check, MessageCircle, Instagram
+  PackageCheck, Ruler, Image as ImageIcon, Check, MessageCircle, Instagram,
+  Printer, Cpu, TrendingUp
 } from 'lucide-react';
 import {
   ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip,
@@ -23,6 +24,10 @@ import {
 import { SavedPhotos, Preview } from './PhotoCustomizer.jsx';
 import { downloadOriginalMedia } from './mediaStore.js';
 import BrandLogo from './BrandLogo.jsx';
+import {
+  ProductionQCView, InventorySuppliersView, MachinesView,
+  QuotationsView, FinanceOpsView
+} from './AdminOperationsTabs.jsx';
 
 const money = val => '₹' + Number(val || 0).toLocaleString('en-IN');
 
@@ -441,11 +446,16 @@ export default function AdminDashboard({ go, onSignOut, actor, onDataSync }) {
           {[
             ['Overview', LayoutDashboard],
             ['Orders', ShoppingBag, pendingOrders],
+            ['Production & QC', Printer, inProductionOrders],
+            ['Quotations', FileText],
             ['Samples', ImageIcon, samples.length],
             ['Custom Sizes', Ruler, customSizeReqs.filter(r => r.status === 'Pending Review').length],
             ['Products', Boxes],
+            ['Inventory', PackageCheck],
+            ['Machines', Cpu],
             ['Customers', Users],
             ['Payments', Wallet],
+            ['Finance & Coupons', TrendingUp],
             ['Analytics', BarChart3],
             ['Audit Log', Activity],
             ['Settings', Settings]
@@ -1331,6 +1341,23 @@ export default function AdminDashboard({ go, onSignOut, actor, onDataSync }) {
               </div>
             </div>
           </div>
+        )}
+
+        {/* ================= NEW SUPER ADMIN OPERATIONAL TABS ================= */}
+        {tab === 'Production & QC' && (
+          <ProductionQCView orders={orders} actor={actor} onRefresh={refreshAll} showToast={showToast} showError={showError} />
+        )}
+        {tab === 'Inventory' && (
+          <InventorySuppliersView actor={actor} showToast={showToast} showError={showError} />
+        )}
+        {tab === 'Machines' && (
+          <MachinesView actor={actor} showToast={showToast} />
+        )}
+        {tab === 'Quotations' && (
+          <QuotationsView actor={actor} onRefresh={refreshAll} showToast={showToast} showError={showError} />
+        )}
+        {tab === 'Finance & Coupons' && (
+          <FinanceOpsView orders={orders} actor={actor} showToast={showToast} showError={showError} />
         )}
       </main>
 

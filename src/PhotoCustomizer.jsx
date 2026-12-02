@@ -3,8 +3,12 @@ import {
   Upload, Plus, Minus, ArrowRight, Eye, X, Ruler, MessageCircle,
   CheckCircle2, AlertCircle, Maximize2, Download, Sparkles
 } from 'lucide-react';
-import { processUploadFile, downloadOriginalMedia } from './mediaStore.js';
-import { formatDimensionsDisplay, convertInchesToCm } from './db.js';
+import { processUploadFile, downloadOriginalMedia, evaluateDesignQuality } from './mediaStore.js';
+import {
+  formatDimensionsDisplay, convertInchesToCm,
+  getProductConfigOptions, resolveAuthoritativeItemPrice
+} from './db.js';
+import DesignStudioModal from './DesignStudioModal.jsx';
 
 // Coordinates correspond to the visible photo openings in the catalogue images.
 const layouts = {
@@ -219,6 +223,16 @@ export function PhotoCustomizer({
     initialState?.selectedSize || defaultSizeOpt?.label || product.size || 'Standard'
   );
   const [orientation, setOrientation] = useState(initialState?.orientation || 'Landscape');
+  const configSchema = getProductConfigOptions(product);
+  const [selectedConfig, setSelectedConfig] = useState(() => ({
+    material: initialState?.selectedConfig?.material || configSchema.materials?.[0]?.label || '',
+    printingSides: initialState?.selectedConfig?.printingSides || configSchema.printingSides?.[0]?.label || '',
+    lamination: initialState?.selectedConfig?.lamination || configSchema.laminations?.[0]?.label || '',
+    corners: initialState?.selectedConfig?.corners || configSchema.corners?.[0]?.label || '',
+    folds: initialState?.selectedConfig?.folds || configSchema.folds?.[0]?.label || ''
+  }));
+  const [studioOpen, setStudioOpen] = useState(false);
+  const [isDragging, setIsDragging] = useState(false);
   const [isCustomSizeRequest, setIsCustomSizeRequest] = useState(Boolean(initialState?.isCustomSizeRequest));
   const [customWidth, setCustomWidth] = useState(initialState?.customWidth || '');
   const [customHeight, setCustomHeight] = useState(initialState?.customHeight || '');
@@ -237,13 +251,18 @@ export function PhotoCustomizer({
       ? 1
       : layouts[product.id]?.length || MAX_PHOTOS;
 
-  // Resolve current active size metadata & dynamic unit price
+  // Resolve current active size metadata & dynamic unit price including config add-ons
   const activeSizeObj = enabledSizes.find(s => s.label === selectedSize);
-  const activeUnitPrice = isCustomSizeRequest
-    ? Number(product.price)
-    : activeSizeObj
-    ? Number(activeSizeObj.price)
-    : Number(product.price);
+  const resolvedPricing = resolveAuthoritativeItemPrice({
+    ...product,
+    selectedSize,
+    selectedConfig,
+    isCustomSizeRequest,
+    customDimensions: customWidth && customHeight ? `${customWidth} × ${customHeight} ${customUnit}` : ''
+  });
+  const activeUnitPrice = resolvedPricing.unitPrice;
+  const bulkDiscountRate = qty >= 10 ? 0.1 : qty >= 5 ? 0.05 : 0;
+  const estimatedLineTotal = Math.round(activeUnitPrice * qty * (1 - bulkDiscountRate));
 
   const activeDimensionsDisplay = isCustomSizeRequest
     ? customWidth && customHeight
@@ -317,6 +336,7 @@ export function PhotoCustomizer({
       size: isCustomSizeRequest ? `Custom: ${customDimStr}` : selectedSize,
       sizeCm: customDimCm,
       orientation,
+      selectedConfig,
       price: activeUnitPrice,
       isCustomSizeRequest,
       customDimensions: customDimStr,
@@ -416,6 +436,34 @@ export function PhotoCustomizer({
               </select>
             </div>
 
+            {/* Category-Specific Printing Configuration Options */}
+            {[
+              ['materials', 'material', 'Material / GSM'],
+              ['printingSides', 'printingSides', 'Printing Sides'],
+              ['laminations', 'lamination', 'Lamination / Finish'],
+              ['corners', 'corners', 'Corners'],
+              ['folds', 'folds', 'Fold Type']
+            ].map(([schemaKey, cfgKey, labelText]) => {
+              const opts = configSchema[schemaKey];
+              if (!Array.isArray(opts) || opts.length === 0) return null;
+              return (
+                <div className="form-group" key={schemaKey} style={{ marginBottom: '10px' }}>
+                  <label>{labelText}</label>
+                  <select
+                    className="premium-select"
+                    value={selectedConfig[cfgKey] || opts[0].label}
+                    onChange={e => setSelectedConfig(prev => ({ ...prev, [cfgKey]: e.target.value }))}
+                  >
+                    {opts.map(opt => (
+                      <option key={opt.label} value={opt.label}>
+                        {opt.label}{opt.delta ? ` (${opt.delta > 0 ? `+₹${opt.delta}` : `-₹${Math.abs(opt.delta)}`})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              );
+            })}
+
             {product.supportsCustomSize && (
               <div style={{ marginTop: '8px' }}>
                 <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13.5px', fontWeight: '700', color: '#3730a3' }}>
@@ -489,43 +537,70 @@ export function PhotoCustomizer({
           </div>
         )}
 
-        {/* Photo Upload & Progress */}
+        {/* Print-Ready File Upload, Drag-Drop & Online Design Studio */}
         <h3 style={{ fontSize: '16px', fontWeight: '800', marginBottom: '6px', color: '#0f172a' }}>
-          Upload Photos ({photos.length}/{limit})
+          Upload Photos / Print Files ({photos.length}/{limit})
         </h3>
         <p style={{ fontSize: '13.5px', color: '#475569', marginBottom: '10px' }}>
           {limit === 1
-            ? 'Upload one high-resolution photo to preview it directly on this product.'
-            : `Upload up to ${limit} photos. Use arrows to arrange slot placement.`}
+            ? 'Upload JPG, PNG, WEBP, SVG, or print-ready PDF, or design online in Studio.'
+            : `Upload up to ${limit} files (JPG, PNG, WEBP, SVG, PDF) or create a design in Studio.`}
         </p>
 
         <input
           ref={inputRef}
           className="photo-input"
           type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif"
+          accept=".pdf,.svg,image/jpeg,image/png,image/webp,image/gif,application/pdf,image/svg+xml"
           multiple={limit > 1}
           onChange={upload}
           disabled={loading}
           style={{ display: 'none' }}
         />
 
-        <div style={{ marginBottom: '12px' }}>
-          <button
-            type="button"
-            className="btn btn-outline btn-full"
-            onClick={() => inputRef.current?.click()}
-            disabled={loading || photos.length >= limit}
-          >
-            <Upload size={16} />
-            {loading
-              ? 'Optimizing Preview...'
-              : photos.length >= limit
-              ? `Maximum ${limit} Photo${limit === 1 ? '' : 's'} Uploaded`
-              : 'Select & Upload Photos'}
-          </button>
-          <small style={{ display: 'block', fontSize: '12px', color: '#64748b', marginTop: '6px' }}>
-            Original full-resolution images (up to 25 MB each) are preserved for printing; fast compressed previews are generated for smooth framing.
+        <div
+          onDragOver={e => { e.preventDefault(); setIsDragging(true); }}
+          onDragLeave={() => setIsDragging(false)}
+          onDrop={e => {
+            e.preventDefault();
+            setIsDragging(false);
+            if (e.dataTransfer?.files?.length) {
+              upload({ target: { files: e.dataTransfer.files, value: '' } });
+            }
+          }}
+          style={{
+            marginBottom: '12px',
+            padding: '12px',
+            borderRadius: '12px',
+            border: isDragging ? '2px dashed #4f46e5' : '1.5px dashed #cbd5e1',
+            background: isDragging ? '#eef2ff' : '#ffffff'
+          }}
+        >
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={() => inputRef.current?.click()}
+              disabled={loading || photos.length >= limit}
+            >
+              <Upload size={15} />
+              {loading
+                ? 'Validating...'
+                : photos.length >= limit
+                ? `Max ${limit} Uploaded`
+                : 'Upload / Drop Files'}
+            </button>
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              style={{ borderColor: '#4f46e5', color: '#4f46e5' }}
+              onClick={() => setStudioOpen(true)}
+            >
+              <Sparkles size={15} /> Design in Studio
+            </button>
+          </div>
+          <small style={{ display: 'block', fontSize: '11.5px', color: '#64748b', marginTop: '6px' }}>
+            Supports PDF, SVG, JPG, PNG, WEBP up to 25 MB. Original full-resolution files are preserved in storage for crisp printing.
           </small>
         </div>
 
@@ -549,26 +624,43 @@ export function PhotoCustomizer({
           </div>
         )}
 
-        {/* Uploaded Photos Thumbnail List */}
+        {/* Uploaded Files & Print Quality Report (GREEN / YELLOW / RED) */}
         {photos.length > 0 && (
-          <div className="photo-list" style={{ maxHeight: '190px', overflowY: 'auto', marginBottom: '14px' }}>
-            {photos.map((photo, index) => (
-              <div className="photo-list-item" key={`${photo.fingerprint || photo.name}-${index}`}>
-                <img src={photo.thumbData || photo.previewData || photo.data} alt={`Uploaded ${index + 1}`} />
-                <span>
-                  <b>Slot #{index + 1}</b>
-                  <small>
-                    {photo.name}
-                    {photo.width && photo.height ? ` (${photo.width}×${photo.height}px)` : ''}
-                  </small>
-                </span>
-                <div className="photo-actions">
-                  <button type="button" onClick={() => move(index, -1)} disabled={loading || index === 0} title="Move earlier">↑</button>
-                  <button type="button" onClick={() => move(index, 1)} disabled={loading || index === photos.length - 1} title="Move later">↓</button>
-                  <button type="button" onClick={() => updatePhotos(photos.filter((_, i) => i !== index))} disabled={loading} title="Remove">×</button>
+          <div className="photo-list" style={{ maxHeight: '230px', overflowY: 'auto', marginBottom: '14px' }}>
+            {photos.map((photo, index) => {
+              const report = evaluateDesignQuality(photo, selectedSize);
+              const badgeColor =
+                report.level === 'GREEN'
+                  ? { bg: '#dcfce7', fg: '#15803d' }
+                  : report.level === 'YELLOW'
+                  ? { bg: '#fef3c7', fg: '#b45309' }
+                  : { bg: '#fee2e2', fg: '#b91c1c' };
+              return (
+                <div className="photo-list-item" key={`${photo.fingerprint || photo.name}-${index}`} style={{ flexDirection: 'column', alignItems: 'stretch', gap: '6px' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                    <img src={photo.thumbData || photo.previewData || photo.data} alt={`Uploaded ${index + 1}`} style={{ width: '48px', height: '48px', objectFit: 'cover', borderRadius: '6px' }} />
+                    <span style={{ minWidth: 0, flex: 1 }}>
+                      <b>Slot #{index + 1}</b>
+                      <small style={{ display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#64748b' }}>
+                        {photo.name}
+                        {photo.width && photo.height ? ` (${photo.width}×${photo.height}px)` : ''}
+                      </small>
+                    </span>
+                    <div className="photo-actions">
+                      <button type="button" onClick={() => move(index, -1)} disabled={loading || index === 0} title="Move earlier">↑</button>
+                      <button type="button" onClick={() => move(index, 1)} disabled={loading || index === photos.length - 1} title="Move later">↓</button>
+                      <button type="button" onClick={() => updatePhotos(photos.filter((_, i) => i !== index))} disabled={loading} title="Remove">×</button>
+                    </div>
+                  </div>
+                  <div style={{ padding: '6px 9px', borderRadius: '6px', background: badgeColor.bg, color: badgeColor.fg, fontSize: '11.5px', fontWeight: '700' }}>
+                    <div>{report.label}</div>
+                    {report.issues.map((iss, j) => (
+                      <div key={j} style={{ fontWeight: '500', marginTop: '2px' }}>• {iss}</div>
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
@@ -597,7 +689,12 @@ export function PhotoCustomizer({
           <div>
             <span style={{ fontSize: '14px', fontWeight: '700', display: 'block' }}>Quantity</span>
             <small style={{ fontSize: '12.5px', color: '#475569' }}>
-              Line Total: <b style={{ color: '#0f172a' }}>{money(activeUnitPrice * qty)}</b>
+              Line Total: <b style={{ color: '#0f172a' }}>{money(estimatedLineTotal)}</b>
+              {bulkDiscountRate > 0 && (
+                <span style={{ marginLeft: '6px', color: '#15803d', fontWeight: '700' }}>
+                  ({Math.round(bulkDiscountRate * 100)}% Bulk Discount!)
+                </span>
+              )}
             </small>
           </div>
           <div className="cart-qty-ctrl">
@@ -616,11 +713,26 @@ export function PhotoCustomizer({
           {submitLabel
             ? submitLabel
             : photos.length
-            ? `Add ${qty} Custom Item(s) to Cart — ${money(activeUnitPrice * qty)}`
-            : `Add ${qty} to Cart — ${money(activeUnitPrice * qty)}`}
+            ? `Add ${qty} Custom Item(s) to Cart — ${money(estimatedLineTotal)}`
+            : `Add ${qty} to Cart — ${money(estimatedLineTotal)}`}
           <ArrowRight size={18} />
         </button>
       </section>
+
+      {studioOpen && (
+        <DesignStudioModal
+          product={product}
+          ownerEmail={ownerEmail}
+          onClose={() => setStudioOpen(false)}
+          onAttachDesign={designAsset => {
+            if (photos.length < limit) {
+              updatePhotos([...photos, designAsset]);
+            } else {
+              updatePhotos([designAsset, ...photos.slice(1)]);
+            }
+          }}
+        />
+      )}
 
       {/* Customer Frame Sample Preview Modal */}
       {sampleModalOpen && (
