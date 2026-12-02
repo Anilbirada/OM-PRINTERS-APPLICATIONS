@@ -218,6 +218,7 @@ export function PhotoCustomizer({
   const [selectedSize, setSelectedSize] = useState(
     initialState?.selectedSize || defaultSizeOpt?.label || product.size || 'Standard'
   );
+  const [orientation, setOrientation] = useState(initialState?.orientation || 'Landscape');
   const [isCustomSizeRequest, setIsCustomSizeRequest] = useState(Boolean(initialState?.isCustomSizeRequest));
   const [customWidth, setCustomWidth] = useState(initialState?.customWidth || '');
   const [customHeight, setCustomHeight] = useState(initialState?.customHeight || '');
@@ -315,6 +316,7 @@ export function PhotoCustomizer({
       selectedSizeCm: customDimCm,
       size: isCustomSizeRequest ? `Custom: ${customDimStr}` : selectedSize,
       sizeCm: customDimCm,
+      orientation,
       price: activeUnitPrice,
       isCustomSizeRequest,
       customDimensions: customDimStr,
@@ -399,6 +401,20 @@ export function PhotoCustomizer({
                 </select>
               </div>
             )}
+
+            <div className="form-group" style={{ marginBottom: '10px' }}>
+              <label htmlFor="orientation-select">Orientation</label>
+              <select
+                id="orientation-select"
+                className="premium-select"
+                value={orientation}
+                onChange={e => setOrientation(e.target.value)}
+              >
+                <option value="Landscape">Landscape</option>
+                <option value="Portrait">Portrait</option>
+                <option value="Square">Square</option>
+              </select>
+            </div>
 
             {product.supportsCustomSize && (
               <div style={{ marginTop: '8px' }}>

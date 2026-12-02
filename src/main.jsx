@@ -6,7 +6,7 @@ import {
   LayoutDashboard, LogOut, CheckCircle2, Phone, Sparkles, X, Filter,
   Wallet, Tag, Eye, EyeOff, AlertCircle, Printer, Layers, Award,
   Bell, MessageCircle, Instagram, Edit3, Ruler, PlayCircle,
-  ChevronLeft, ChevronRight
+  ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Star
 } from 'lucide-react';
 import './style.css';
 import { PhotoCustomizer, SavedPhotos } from './PhotoCustomizer.jsx';
@@ -202,6 +202,340 @@ function ProductCarouselShelf({
         )}
       </div>
     </section>
+  );
+}
+
+const COMPLEMENTARY_CATEGORIES = {
+  'Wall Frames': ['Acrylic Frames', 'Table Frames', 'Photo Gifts', 'Clocks'],
+  'Acrylic Frames': ['Wall Frames', 'Table Frames', 'Photo Gifts', 'Trophies'],
+  'Table Frames': ['Wall Frames', 'Acrylic Frames', 'Mugs & Bottles', 'Photo Gifts'],
+  'Clocks': ['Wall Frames', 'Table Frames', 'Photo Gifts', 'Acrylic Frames'],
+  'Mugs & Bottles': ['Keychains', 'Photo Gifts', 'Table Frames', 'Acrylic Frames'],
+  'Keychains': ['Mugs & Bottles', 'Photo Gifts', 'Table Frames'],
+  'Trophies': ['Acrylic Frames', 'Corporate Stationery', 'Photo Gifts'],
+  'Photo Gifts': ['Table Frames', 'Acrylic Frames', 'Mugs & Bottles', 'Wall Frames'],
+  'Sunboard Cutouts': ['Flex & Banners', 'Posters & Large Format', 'Business Cards'],
+  'Business Cards': ['Corporate Stationery', 'Brochures & Flyers', 'Sunboard Cutouts', 'Packaging & Labels'],
+  'Brochures & Flyers': ['Business Cards', 'Corporate Stationery', 'Posters & Large Format'],
+  'Flex & Banners': ['Sunboard Cutouts', 'Posters & Large Format', 'Brochures & Flyers'],
+  'Posters & Large Format': ['Wall Frames', 'Acrylic Frames', 'Sunboard Cutouts'],
+  'Packaging & Labels': ['Business Cards', 'Corporate Stationery', 'Brochures & Flyers'],
+  'Corporate Stationery': ['Business Cards', 'Brochures & Flyers', 'Trophies']
+};
+
+function getRelatedProducts(seedItems, allProducts, limit = 4) {
+  const seeds = (Array.isArray(seedItems) ? seedItems : [seedItems]).filter(Boolean);
+  const excludeIds = new Set(seeds.map(s => s.id));
+  const seedCategories = new Set(seeds.map(s => s.cat));
+  const preferredCrossCats = new Set(
+    seeds.flatMap(s => COMPLEMENTARY_CATEGORIES[s.cat] || [])
+  );
+
+  const candidates = (allProducts || []).filter(
+    p => p && p.active !== false && !excludeIds.has(p.id)
+  );
+
+  const scored = candidates.map(cand => {
+    let score = 0;
+    if (seedCategories.has(cand.cat)) score += 100;
+    if (preferredCrossCats.has(cand.cat)) score += 55;
+    if (cand.tag === 'Bestseller') score += 15;
+    else if (cand.tag === 'Popular' || cand.tag === 'New') score += 10;
+    if (cand.customizable) score += 5;
+    return { cand, score };
+  });
+
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, limit).map(entry => entry.cand);
+}
+
+function getProductGalleryImages(product, allProducts) {
+  if (!product) return [];
+  const list = [{ src: product.image, label: `${product.name} — Front View` }];
+  if (Array.isArray(product.gallery)) {
+    product.gallery.forEach((src, i) => {
+      if (src && !list.some(item => item.src === src)) {
+        list.push({ src, label: `${product.name} — View ${i + 2}` });
+      }
+    });
+  }
+  const sameCatSamples = (allProducts || [])
+    .filter(p => p.active !== false && p.id !== product.id && p.cat === product.cat && p.image)
+    .slice(0, 3);
+  sameCatSamples.forEach(p => {
+    if (!list.some(item => item.src === p.image)) {
+      list.push({ src: p.image, label: `${p.name} (${p.size})` });
+    }
+  });
+  return list;
+}
+
+function ProductGalleryLightbox({ productName, images, activeIndex, onSelectIndex, onClose }) {
+  const [zoom, setZoom] = useState(1);
+  if (!images || images.length === 0) return null;
+  const current = images[activeIndex] || images[0];
+
+  return (
+    <div className="modal-overlay" style={{ zIndex: 120 }} onClick={onClose}>
+      <div className="lightbox-modal" onClick={e => e.stopPropagation()}>
+        <div className="lightbox-topbar">
+          <span className="lightbox-tab">IMAGES</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <button
+              type="button"
+              className="action-icon-btn"
+              style={{ width: '34px', height: '34px' }}
+              onClick={() => setZoom(z => Math.min(2, Number((z + 0.35).toFixed(2))))}
+              aria-label="Zoom in"
+              title="Zoom In"
+            >
+              <ZoomIn size={16} />
+            </button>
+            <button
+              type="button"
+              className="action-icon-btn"
+              style={{ width: '34px', height: '34px' }}
+              onClick={() => setZoom(z => Math.max(1, Number((z - 0.35).toFixed(2))))}
+              aria-label="Zoom out"
+              title="Zoom Out"
+            >
+              <ZoomOut size={16} />
+            </button>
+            <button
+              type="button"
+              className="action-icon-btn"
+              style={{ width: '34px', height: '34px' }}
+              onClick={onClose}
+              aria-label="Close image viewer"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        </div>
+
+        <div className="lightbox-body">
+          <div className="lightbox-stage">
+            <img
+              src={current.src}
+              alt={current.label || productName}
+              style={{ transform: `scale(${zoom})` }}
+            />
+          </div>
+          <aside className="lightbox-sidebar">
+            <div>
+              <b style={{ fontSize: '15px', color: '#0f172a', display: 'block' }}>{productName}</b>
+              <span style={{ fontSize: '12.5px', color: '#64748b' }}>
+                Image {activeIndex + 1} of {images.length}
+              </span>
+            </div>
+            <div className="lightbox-thumb-grid">
+              {images.map((img, idx) => (
+                <button
+                  key={`${img.src}-${idx}`}
+                  type="button"
+                  className={`pdp-thumb-btn ${idx === activeIndex ? 'active' : ''}`}
+                  style={{ width: '100%', height: '66px' }}
+                  onClick={() => {
+                    onSelectIndex(idx);
+                    setZoom(1);
+                  }}
+                >
+                  <img src={img.src} alt={img.label || `View ${idx + 1}`} />
+                </button>
+              ))}
+            </div>
+          </aside>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RecommendedProductsSection({ title, subtitle, items, onSelectProduct }) {
+  if (!items || items.length === 0) return null;
+  return (
+    <div className="similar-section">
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '12px', flexWrap: 'wrap' }}>
+        <div>
+          <h3 style={{ fontSize: '20px', fontWeight: '800', color: '#0f172a', margin: 0 }}>{title}</h3>
+          {subtitle && <p style={{ fontSize: '13.5px', color: '#475569', marginTop: '4px', marginBottom: 0 }}>{subtitle}</p>}
+        </div>
+      </div>
+      <div className="similar-grid">
+        {items.map(rec => (
+          <article
+            key={rec.id}
+            className="similar-card"
+            onClick={() => onSelectProduct(rec)}
+          >
+            <div className="similar-card-media">
+              <img src={rec.image} alt={rec.name} loading="lazy" />
+              <span className="similar-dispatch-pill">
+                {rec.tag || '48h Dispatch'}
+              </span>
+            </div>
+            <div className="similar-card-body">
+              <b>{rec.name}</b>
+              <span>{money(rec.price)} for {rec.minQty || 1} {rec.minQty > 1 ? 'units' : 'piece'}</span>
+            </div>
+          </article>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function ProductOrderModal({
+  product,
+  allProducts,
+  onClose,
+  onSelectProduct,
+  onAdd,
+  sharedPhoto,
+  onSharedPhotoChange,
+  ownerEmail,
+  whatsappNumber
+}) {
+  const modalRef = useRef(null);
+  const gallery = useMemo(() => getProductGalleryImages(product, allProducts), [product, allProducts]);
+  const [activeImgIdx, setActiveImgIdx] = useState(0);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [pincode, setPincode] = useState('');
+  const similarItems = useMemo(() => getRelatedProducts([product], allProducts, 4), [product, allProducts]);
+
+  useEffect(() => {
+    setActiveImgIdx(0);
+    setLightboxOpen(false);
+    if (modalRef.current) modalRef.current.scrollTop = 0;
+  }, [product.id]);
+
+  const pinClean = pincode.replace(/\D/g, '').slice(0, 6);
+  const pinStatus =
+    pinClean.length === 6
+      ? pinClean.startsWith('560')
+        ? { ok: true, text: `PIN ${pinClean} (Bengaluru): Eligible for 24–48 hr Express Delivery & Workshop Pickup.` }
+        : { ok: true, text: `PIN ${pinClean}: Tracked courier delivery across India in 3–5 business days.` }
+      : pinClean.length > 0
+      ? { ok: false, text: 'Enter a valid 6-digit PIN code to estimate delivery.' }
+      : null;
+
+  const bullets = [
+    ...(Array.isArray(product.specifications) ? product.specifications : []),
+    `Available Dimensions: ${formatDimensionsDisplay(product.size, product.sizeCm)}`,
+    'Supports Portrait, Landscape & Square photo orientation',
+    `Order from as low as ${product.minQty || 1} ${product.minQty > 1 ? 'units' : 'unit'}`
+  ].slice(0, 5);
+
+  const activePhoto = gallery[activeImgIdx] || gallery[0];
+
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal-content wide" ref={modalRef} onClick={e => e.stopPropagation()}>
+        <button className="modal-close-btn" onClick={onClose} aria-label="Close"><X size={18} /></button>
+
+        {/* Top Product Showcase: Gallery + Highlights + Pincode Delivery Check */}
+        <div className="pdp-overview-grid">
+          <div>
+            <div
+              className="pdp-gallery-main"
+              onClick={() => setLightboxOpen(true)}
+              title="Click to inspect high-resolution product images"
+            >
+              <img src={activePhoto?.src || product.image} alt={product.name} />
+              <span className="pdp-zoom-hint">
+                <ZoomIn size={14} /> Click to Zoom
+              </span>
+            </div>
+
+            {gallery.length > 1 && (
+              <div className="pdp-thumb-strip">
+                {gallery.map((item, idx) => (
+                  <button
+                    key={`${item.src}-${idx}`}
+                    type="button"
+                    className={`pdp-thumb-btn ${idx === activeImgIdx ? 'active' : ''}`}
+                    onClick={() => setActiveImgIdx(idx)}
+                  >
+                    <img src={item.src} alt={item.label} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
+              <span className="section-tag" style={{ margin: 0 }}>{product.cat} · {product.id}</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '13px', fontWeight: '700', color: '#0f172a' }}>
+                <Star size={14} fill="#f59e0b" color="#f59e0b" /> 4.8 (Verified Print Quality)
+              </span>
+            </div>
+
+            <h2 style={{ fontSize: '26px', fontWeight: '800', color: '#0f172a', margin: '4px 0 8px' }}>{product.name}</h2>
+            <p style={{ fontSize: '14.5px', color: '#475569', margin: 0 }}>{product.desc}</p>
+
+            <ul className="pdp-bullets">
+              {bullets.map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ul>
+
+            <div className="pdp-dispatch-note">
+              Orders placed before <b>4:30 PM</b> are prioritized for express dispatch from our Bengaluru studio (24–48 hrs turnaround, subject to artwork approval).
+            </div>
+
+            <div className="pdp-pincode-box">
+              <label htmlFor="pdp-pincode-input" style={{ display: 'block', fontSize: '13.5px', fontWeight: '800', color: '#0f172a', marginBottom: '6px' }}>
+                Estimate Delivery
+              </label>
+              <input
+                id="pdp-pincode-input"
+                className="form-control"
+                placeholder="Enter 6-digit Pincode (e.g. 560100)"
+                value={pincode}
+                maxLength={6}
+                onChange={e => setPincode(e.target.value)}
+              />
+              {pinStatus && (
+                <small style={{ display: 'block', marginTop: '6px', fontSize: '12.5px', fontWeight: '600', color: pinStatus.ok ? '#15803d' : '#b45309' }}>
+                  {pinStatus.text}
+                </small>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Live Frame Customizer, Size, Orientation, Upload & Add to Cart */}
+        <PhotoCustomizer
+          key={product.id}
+          product={product}
+          onAdd={onAdd}
+          onDone={onClose}
+          sharedPhoto={sharedPhoto}
+          onSharedPhotoChange={onSharedPhotoChange}
+          ownerEmail={ownerEmail}
+          whatsappNumber={whatsappNumber}
+        />
+
+        {/* Similar Products Recommendations */}
+        <RecommendedProductsSection
+          title="Similar Products"
+          subtitle="Customers ordering this product also paired it with:"
+          items={similarItems}
+          onSelectProduct={onSelectProduct}
+        />
+
+        {lightboxOpen && (
+          <ProductGalleryLightbox
+            productName={product.name}
+            images={gallery}
+            activeIndex={activeImgIdx}
+            onSelectIndex={setActiveImgIdx}
+            onClose={() => setLightboxOpen(false)}
+          />
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -1098,6 +1432,15 @@ function App() {
               </aside>
             </div>
           )}
+
+          {cart.length > 0 && (
+            <RecommendedProductsSection
+              title="Recommended With Your Order"
+              subtitle="Add complementary prints, frames, or gifts to your order before checkout."
+              items={getRelatedProducts(cart, products, 4)}
+              onSelectProduct={rec => setSelectedProduct(rec)}
+            />
+          )}
         </main>
       )}
 
@@ -1199,6 +1542,15 @@ function App() {
               </div>
             </aside>
           </form>
+
+          {cart.length > 0 && (
+            <RecommendedProductsSection
+              title="You May Also Need"
+              subtitle="Popular add-ons matching the items in your order — click any item to customize and include."
+              items={getRelatedProducts(cart, products, 4)}
+              onSelectProduct={rec => setSelectedProduct(rec)}
+            />
+          )}
         </main>
       )}
 
@@ -1633,39 +1985,19 @@ function App() {
         </div>
       )}
 
-      {/* ================= MODAL: PRODUCT DETAIL, DYNAMIC SIZES & PHOTO CUSTOMIZER ================= */}
+      {/* ================= MODAL: PRODUCT DETAIL, GALLERY, LIGHTBOX, DYNAMIC SIZES & RECOMMENDATIONS ================= */}
       {selectedProduct && (
-        <div className="modal-overlay" onClick={() => setSelectedProduct(null)}>
-          <div className="modal-content wide" onClick={e => e.stopPropagation()}>
-            <button className="modal-close-btn" onClick={() => setSelectedProduct(null)} aria-label="Close"><X size={18} /></button>
-
-            <div style={{ paddingRight: '40px', marginBottom: '12px' }}>
-              <span className="section-tag">{selectedProduct.cat} · Code: {selectedProduct.id}</span>
-              <h2 style={{ fontSize: '26px', fontWeight: '800', color: '#0f172a', margin: '4px 0 8px' }}>{selectedProduct.name}</h2>
-              <p style={{ fontSize: '14.5px', color: '#475569', margin: 0 }}>{selectedProduct.desc}</p>
-              {selectedProduct.specifications && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '10px' }}>
-                  {selectedProduct.specifications.map((spec, idx) => (
-                    <span key={idx} style={{ fontSize: '12px', fontWeight: '700', background: '#f1f5f9', color: '#334155', padding: '4px 10px', borderRadius: '999px' }}>
-                      {spec}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <PhotoCustomizer
-              key={selectedProduct.id}
-              product={selectedProduct}
-              onAdd={addToCart}
-              onDone={() => setSelectedProduct(null)}
-              sharedPhoto={sharedPhoto}
-              onSharedPhotoChange={setSharedPhoto}
-              ownerEmail={user?.email || 'guest'}
-              whatsappNumber={settings.whatsappNumber || '919686999333'}
-            />
-          </div>
-        </div>
+        <ProductOrderModal
+          product={selectedProduct}
+          allProducts={products}
+          onClose={() => setSelectedProduct(null)}
+          onSelectProduct={nextProd => setSelectedProduct(nextProd)}
+          onAdd={addToCart}
+          sharedPhoto={sharedPhoto}
+          onSharedPhotoChange={setSharedPhoto}
+          ownerEmail={user?.email || 'guest'}
+          whatsappNumber={settings.whatsappNumber || '919686999333'}
+        />
       )}
 
       {/* ================= MODAL: EDIT CART ITEM SAMPLE / SIZE ================= */}
