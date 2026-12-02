@@ -5,7 +5,8 @@ import {
   Trash2, ArrowRight, Truck, ShieldCheck, Package,
   LayoutDashboard, LogOut, CheckCircle2, Phone, Sparkles, X, Filter,
   Wallet, Tag, Eye, EyeOff, AlertCircle, Printer, Layers, Award,
-  Bell, MessageCircle, Instagram, Edit3, Ruler, PlayCircle
+  Bell, MessageCircle, Instagram, Edit3, Ruler, PlayCircle,
+  ChevronLeft, ChevronRight
 } from 'lucide-react';
 import './style.css';
 import { PhotoCustomizer, SavedPhotos } from './PhotoCustomizer.jsx';
@@ -77,6 +78,130 @@ function LazyPromoVideo({ src, poster, title, badge, subtitle, onAction, actionL
         </button>
       </div>
     </article>
+  );
+}
+
+/**
+ * Horizontal scrollable product carousel shelf with left/right navigation arrows,
+ * matching clean card styling (image, badge, title, "from ₹...", "Min.Qty : ...").
+ */
+function ProductCarouselShelf({
+  eyebrow,
+  title,
+  subtitle,
+  items,
+  wishlist,
+  onToggleWishlist,
+  onSelectProduct,
+  onSeeAll
+}) {
+  const trackRef = useRef(null);
+  const [canPrev, setCanPrev] = useState(false);
+  const [canNext, setCanNext] = useState(true);
+
+  const syncScrollState = () => {
+    const el = trackRef.current;
+    if (!el) return;
+    setCanPrev(el.scrollLeft > 8);
+    setCanNext(el.scrollLeft + el.clientWidth < el.scrollWidth - 8);
+  };
+
+  useEffect(() => {
+    syncScrollState();
+    window.addEventListener('resize', syncScrollState);
+    return () => window.removeEventListener('resize', syncScrollState);
+  }, [items.length]);
+
+  const scrollShelf = direction => {
+    const el = trackRef.current;
+    if (!el) return;
+    const step = Math.max(260, Math.round(el.clientWidth * 0.72));
+    el.scrollBy({ left: direction * step, behavior: 'smooth' });
+  };
+
+  if (!items || items.length === 0) return null;
+
+  return (
+    <section className="section shelf-section">
+      <div className="shelf-header">
+        <div>
+          <span className="section-tag">{eyebrow}</span>
+          <h2 className="section-title">{title}</h2>
+          {subtitle && <p className="section-subtitle">{subtitle}</p>}
+        </div>
+        <button className="shelf-see-all" onClick={onSeeAll}>
+          See all <ArrowRight size={15} />
+        </button>
+      </div>
+
+      <div className="carousel-outer">
+        {canPrev && (
+          <button
+            type="button"
+            className="carousel-arrow-btn prev"
+            onClick={() => scrollShelf(-1)}
+            aria-label={`Scroll ${title} left`}
+          >
+            <ChevronLeft size={20} />
+          </button>
+        )}
+
+        <div className="carousel-track" ref={trackRef} onScroll={syncScrollState}>
+          {items.map(prod => {
+            const isBestseller = String(prod.tag || '').toLowerCase() === 'bestseller';
+            return (
+              <article
+                className="carousel-card"
+                key={prod.id}
+                onClick={() => onSelectProduct(prod)}
+              >
+                <div className="carousel-card-media">
+                  <img src={prod.image} alt={prod.name} loading="lazy" />
+                  {prod.tag && (
+                    <span className={`carousel-tag-pill ${isBestseller ? 'bestseller' : ''}`}>
+                      {prod.tag}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    className={`wishlist-btn ${wishlist.includes(prod.id) ? 'active' : ''}`}
+                    style={{ width: '32px', height: '32px', top: '10px', right: '10px' }}
+                    onClick={e => {
+                      e.stopPropagation();
+                      onToggleWishlist(prod.id);
+                    }}
+                    aria-label="Add to wishlist"
+                  >
+                    <Heart
+                      size={14}
+                      fill={wishlist.includes(prod.id) ? '#f43f5e' : 'none'}
+                      color={wishlist.includes(prod.id) ? '#f43f5e' : 'currentColor'}
+                    />
+                  </button>
+                </div>
+
+                <div className="carousel-card-body">
+                  <h3 className="carousel-card-title">{prod.name}</h3>
+                  <div className="carousel-card-price">from {money(prod.price)}</div>
+                  <div className="carousel-card-minqty">Min.Qty : {prod.minQty || 1}</div>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+
+        {canNext && (
+          <button
+            type="button"
+            className="carousel-arrow-btn next"
+            onClick={() => scrollShelf(1)}
+            aria-label={`Scroll ${title} right`}
+          >
+            <ChevronRight size={20} />
+          </button>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -710,52 +835,45 @@ function App() {
             </div>
           </section>
 
-          {/* Customer Favourites Product Grid */}
-          <section className="section" style={{ paddingTop: 0 }}>
-            <div className="section-header">
-              <div>
-                <span className="section-tag">POPULAR SELECTIONS</span>
-                <h2 className="section-title">Customer Favourites</h2>
-                <p className="section-subtitle">Click any product to select sizes, upload high-res photos, and preview your frame sample.</p>
-              </div>
-              <button className="btn btn-sm btn-outline" onClick={() => { setCategory('All Products'); navigate('shop'); }}>
-                Browse All Products <ArrowRight size={14} />
-              </button>
-            </div>
-            <div className="products-grid">
-              {products.filter(p => p.active !== false).slice(0, 8).map(prod => (
-                <article className="product-card" key={prod.id}>
-                  <div className="product-media-container" onClick={() => setSelectedProduct(prod)}>
-                    <img src={prod.image} alt={prod.name} loading="lazy" />
-                    {prod.tag && <span className="product-tag-pill">{prod.tag}</span>}
-                    <button
-                      className={`wishlist-btn ${wishlist.includes(prod.id) ? 'active' : ''}`}
-                      onClick={e => { e.stopPropagation(); toggleWishlist(prod.id); }}
-                      aria-label="Add to wishlist"
-                    >
-                      <Heart size={16} fill={wishlist.includes(prod.id) ? '#f43f5e' : 'none'} color={wishlist.includes(prod.id) ? '#f43f5e' : 'currentColor'} />
-                    </button>
-                  </div>
-                  <div className="product-body">
-                    <span className="product-category-meta">{prod.cat} · {prod.id}</span>
-                    <h3 className="product-name" onClick={() => setSelectedProduct(prod)}>{prod.name}</h3>
-                    <div className="product-spec-chip">
-                      <Tag size={13} /> {formatDimensionsDisplay(prod.size, prod.sizeCm)}
-                    </div>
-                    <div className="product-footer">
-                      <div className="product-price-block">
-                        <b>{money(prod.price)}</b>
-                        <small>{prod.sizeOptions ? 'Starting price' : 'Inclusive of taxes'}</small>
-                      </div>
-                      <button className="btn-card-add" onClick={() => setSelectedProduct(prod)}>
-                        <Plus size={15} /> Customize
-                      </button>
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
-          </section>
+          {/* Horizontal Scrollable Product Carousel Shelves */}
+          <ProductCarouselShelf
+            eyebrow="MEMORIES MADE"
+            title="Personalised Photo Gifts"
+            subtitle="Turn memories into gifts they'll keep."
+            items={products.filter(p =>
+              p.active !== false &&
+              ['Acrylic Frames', 'Mugs & Bottles', 'Table Frames', 'Clocks', 'Photo Gifts', 'Keychains', 'Trophies'].includes(p.cat)
+            )}
+            wishlist={wishlist}
+            onToggleWishlist={toggleWishlist}
+            onSelectProduct={setSelectedProduct}
+            onSeeAll={() => { setCategory('All Products'); navigate('shop'); }}
+          />
+
+          <ProductCarouselShelf
+            eyebrow="HANDCRAFTED COLLAGES"
+            title="MDF Wall & Collage Frames"
+            subtitle="Custom wall frames in 12+ standard dimensions or your own custom size."
+            items={products.filter(p => p.active !== false && p.cat === 'Wall Frames')}
+            wishlist={wishlist}
+            onToggleWishlist={toggleWishlist}
+            onSelectProduct={setSelectedProduct}
+            onSeeAll={() => { setCategory('Wall Frames'); navigate('shop'); }}
+          />
+
+          <ProductCarouselShelf
+            eyebrow="COMMERCIAL & SIGNAGE"
+            title="Commercial Print & Signage"
+            subtitle="Sunboard cutouts, business cards, brochures, flex banners & packaging."
+            items={products.filter(p =>
+              p.active !== false &&
+              ['Sunboard Cutouts', 'Business Cards', 'Brochures & Flyers', 'Flex & Banners', 'Posters & Large Format', 'Packaging & Labels', 'Corporate Stationery'].includes(p.cat)
+            )}
+            wishlist={wishlist}
+            onToggleWishlist={toggleWishlist}
+            onSelectProduct={setSelectedProduct}
+            onSeeAll={() => { setCategory('Business Cards'); navigate('shop'); }}
+          />
 
           {/* Direct Social & WhatsApp Contact Banner */}
           <div className="custom-cta-banner">
