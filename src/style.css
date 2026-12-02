@@ -1718,46 +1718,53 @@ table.admin-table tr:hover td {
   }
 
   .navbar-inner {
-    padding: 10px 12px;
-    gap: 8px;
+    padding: 10px 10px;
+    gap: 6px;
   }
   .hamburger-btn {
     display: grid;
-    width: 38px;
-    height: 38px;
+    width: 34px;
+    height: 34px;
     flex-shrink: 0;
   }
   .nav-brand {
-    gap: 8px;
+    gap: 6px;
     min-width: 0;
     flex: 1;
+    overflow: hidden;
   }
   .brand-logo-wrap {
-    width: 38px;
-    height: 38px;
+    width: 34px;
+    height: 34px;
     flex-shrink: 0;
   }
+  .brand-text-block {
+    min-width: 0;
+    overflow: hidden;
+  }
   .brand-name {
-    font-size: 18px;
+    font-size: 16px;
     white-space: nowrap;
   }
   .brand-tagline {
-    font-size: 8.5px;
-    letter-spacing: 1px;
+    font-size: 8px;
+    letter-spacing: 0.6px;
     white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .nav-actions {
-    gap: 6px;
+    gap: 4px;
     flex-shrink: 0;
   }
   .action-icon-btn {
-    width: 38px;
-    height: 38px;
+    width: 34px;
+    height: 34px;
   }
   .cart-pill-btn {
-    padding: 8px 12px;
-    font-size: 13px;
-    gap: 6px;
+    padding: 7px 10px;
+    font-size: 12.5px;
+    gap: 5px;
   }
   .cart-pill-btn > span:first-of-type {
     display: none;
@@ -1885,7 +1892,28 @@ table.admin-table tr:hover td {
   }
 }
 
-/* 2. Small Mobile Adjustments (Under 400px) */
+/* 2. Small Mobile Adjustments (Under 480px) */
+@media (max-width: 480px) {
+  .brand-tagline {
+    display: none;
+  }
+  .brand-name {
+    font-size: 15px;
+  }
+  .brand-logo-wrap {
+    width: 32px;
+    height: 32px;
+  }
+  .action-icon-btn,
+  .hamburger-btn {
+    width: 32px;
+    height: 32px;
+  }
+  .cart-pill-btn {
+    padding: 6px 9px;
+  }
+}
+
 @media (max-width: 400px) {
   html {
     font-size: 14.5px;
