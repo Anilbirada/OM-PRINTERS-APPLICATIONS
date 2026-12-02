@@ -10,13 +10,13 @@ import {
 import './style.css';
 import { PhotoCustomizer, SavedPhotos } from './PhotoCustomizer.jsx';
 import AdminDashboard from './AdminDashboard.jsx';
+import BrandLogo from './BrandLogo.jsx';
 import {
   getProducts, getOrders, createOrder, authenticate, createAccount,
   reviseOrderSample, getNotificationsForCustomer, markNotificationRead,
   markAllNotificationsRead, CATEGORIES, getSettings, formatDimensionsDisplay
 } from './db.js';
 
-const LOGO = '/logo.png';
 const money = n => '₹' + Number(n || 0).toLocaleString('en-IN');
 
 function LazyPromoVideo({ src, poster, title, badge, subtitle, onAction, actionLabel }) {
@@ -420,14 +420,8 @@ function App() {
             {mobileMenu ? <X size={22} /> : <Menu size={22} />}
           </button>
 
-          <div className="nav-brand" onClick={() => navigate('home')}>
-            <div className="brand-logo-wrap">
-              <img src={LOGO} alt="OM PRINTS Logo" />
-            </div>
-            <div className="brand-text-block">
-              <span className="brand-name">OM <b>PRINTS</b></span>
-              <span className="brand-tagline">{settings.tagline || 'PERSONALISED WITH LOVE'}</span>
-            </div>
+          <div className="nav-brand" onClick={() => navigate('home')} aria-label="OM PRINTS Home">
+            <BrandLogo variant="full" className="brand-logo-svg" />
           </div>
 
           <nav className={`nav-links ${mobileMenu ? 'open' : ''}`}>
@@ -1331,7 +1325,9 @@ function App() {
       <footer className="site-footer">
         <div className="footer-grid">
           <div className="footer-brand">
-            <b>OM PRINTS</b>
+            <div style={{ marginBottom: '12px' }}>
+              <BrandLogo variant="full" height={40} />
+            </div>
             <p>
               Personalised gifts, handcrafted MDF wall frames, crystal acrylic photo frames, sunboard cutouts, business cards, and commercial print solutions in Bangalore.
             </p>
@@ -1419,8 +1415,8 @@ function App() {
             <button className="modal-close-btn" onClick={() => setAuthModal(false)} aria-label="Close"><X size={18} /></button>
 
             <div style={{ textAlign: 'center', marginBottom: '20px' }}>
-              <div className="brand-logo-wrap" style={{ margin: '0 auto 12px', width: '56px', height: '56px' }}>
-                <img src={LOGO} alt="OM PRINTS" />
+              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px' }}>
+                <BrandLogo variant="mark" size={58} />
               </div>
               <span className="section-tag" style={{ letterSpacing: '2px' }}>
                 {authMode === 'admin' ? 'ADMINISTRATOR PORTAL' : authMode === 'register' ? 'NEW CUSTOMER REGISTRATION' : 'OM PRINTS ACCOUNT'}

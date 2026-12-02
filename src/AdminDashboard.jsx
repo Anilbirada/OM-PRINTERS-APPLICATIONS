@@ -22,6 +22,7 @@ import {
 } from './db.js';
 import { SavedPhotos, Preview } from './PhotoCustomizer.jsx';
 import { downloadOriginalMedia } from './mediaStore.js';
+import BrandLogo from './BrandLogo.jsx';
 
 const money = val => '₹' + Number(val || 0).toLocaleString('en-IN');
 
@@ -429,7 +430,7 @@ export default function AdminDashboard({ go, onSignOut, actor, onDataSync }) {
       {/* Admin Sidebar */}
       <aside className="admin-sidebar">
         <div className="admin-brand">
-          <img src="/logo.png" alt="OM PRINTS" />
+          <BrandLogo variant="mark" size={44} />
           <div>
             <b style={{ fontSize: '18px', letterSpacing: '0.5px', color: '#0f172a' }}>OM PRINTS</b>
             <small style={{ display: 'block', fontSize: '12px', color: '#4f46e5', letterSpacing: '1px', fontWeight: '700' }}>ADMIN CONTROL</small>

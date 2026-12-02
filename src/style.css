@@ -174,9 +174,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   position: sticky;
   top: 0;
   z-index: 50;
-  background: rgba(255, 255, 255, 0.98);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  background: #ffffff;
   border-bottom: 1.5px solid var(--border-light);
   transition: all 0.25s ease;
 }
@@ -184,20 +182,31 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .navbar-inner {
   max-width: 1440px;
   margin: 0 auto;
-  padding: 14px 24px;
+  padding: 12px 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
+  gap: 20px;
 }
 
 .nav-brand {
   display: flex;
   align-items: center;
-  gap: 14px;
+  flex-shrink: 0;
   cursor: pointer;
   text-decoration: none;
   user-select: none;
+  transition: transform 0.2s ease;
+}
+
+.nav-brand:hover {
+  transform: translateY(-1px);
+}
+
+.brand-logo-svg {
+  height: 44px;
+  width: auto;
+  display: block;
 }
 
 .brand-logo-wrap {
@@ -215,35 +224,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   width: 100%;
   height: 100%;
   object-fit: contain;
-}
-
-.brand-text-block {
-  display: flex;
-  flex-direction: column;
-}
-
-.brand-name {
-  font-family: var(--font-serif);
-  font-size: 24px;
-  font-weight: 800;
-  letter-spacing: -0.5px;
-  color: var(--navy-dark);
-  line-height: 1.1;
-}
-
-.brand-name b {
-  background: var(--grad-electric);
-  -webkit-background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-
-.brand-tagline {
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 2px;
-  color: var(--indigo-accent);
-  text-transform: uppercase;
-  margin-top: 2px;
 }
 
 /* Nav Links */
@@ -305,7 +285,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
   color: #334155;
   position: relative;
   border: 1.5px solid var(--border-subtle);
-  background: #f8fafc;
+  background: #ffffff;
 }
 
 .action-icon-btn:hover {
@@ -1695,77 +1675,11 @@ table.admin-table tr:hover td {
    RESPONSIVE MEDIA QUERIES (320px to 4K Displays)
    ========================================================================== */
 
-/* 1. Mobile (Up to 768px) */
-@media (max-width: 768px) {
-  html {
-    font-size: 15px;
-  }
-  .top-bar-inner {
-    padding: 8px 12px;
-    font-size: 12px;
-    justify-content: center;
-  }
-  .announcement-text {
-    white-space: normal;
-    text-align: center;
-    line-height: 1.4;
-    font-size: 12px;
-  }
-  .top-bar-contact {
-    display: none;
-  }
-
-  .navbar-inner {
-    padding: 10px 10px;
-    gap: 6px;
-  }
+/* Compact laptop / tablet nav collapse so logo & nav links never crowd */
+@media (max-width: 1120px) {
   .hamburger-btn {
     display: grid;
-    width: 34px;
-    height: 34px;
     flex-shrink: 0;
-  }
-  .nav-brand {
-    gap: 6px;
-    min-width: 0;
-    flex: 1;
-    overflow: hidden;
-  }
-  .brand-logo-wrap {
-    width: 34px;
-    height: 34px;
-    flex-shrink: 0;
-  }
-  .brand-text-block {
-    min-width: 0;
-    overflow: hidden;
-  }
-  .brand-name {
-    font-size: 16px;
-    white-space: nowrap;
-  }
-  .brand-tagline {
-    font-size: 8px;
-    letter-spacing: 0.6px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .nav-actions {
-    gap: 4px;
-    flex-shrink: 0;
-  }
-  .action-icon-btn {
-    width: 34px;
-    height: 34px;
-  }
-  .cart-pill-btn {
-    padding: 7px 10px;
-    font-size: 12.5px;
-    gap: 5px;
-  }
-  .cart-pill-btn > span:first-of-type {
-    display: none;
   }
   .nav-links {
     position: fixed;
@@ -1787,6 +1701,65 @@ table.admin-table tr:hover td {
     width: 100%;
     padding: 14px;
     font-size: 16px;
+  }
+}
+
+/* 1. Mobile (Up to 768px) */
+@media (max-width: 768px) {
+  html {
+    font-size: 15px;
+  }
+  .top-bar-inner {
+    padding: 8px 12px;
+    font-size: 12px;
+    justify-content: center;
+  }
+  .announcement-text {
+    white-space: normal;
+    text-align: center;
+    line-height: 1.4;
+    font-size: 12px;
+  }
+  .top-bar-contact {
+    display: none;
+  }
+
+  .navbar-inner {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  .hamburger-btn {
+    display: grid;
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+  }
+  .nav-brand {
+    flex: 0 1 auto;
+  }
+  .brand-logo-svg {
+    height: 38px;
+  }
+  .brand-logo-wrap {
+    width: 34px;
+    height: 34px;
+    flex-shrink: 0;
+  }
+  .nav-actions {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .action-icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+  .cart-pill-btn {
+    padding: 7px 12px;
+    font-size: 13px;
+    gap: 5px;
+  }
+  .cart-pill-btn > span:first-of-type {
+    display: none;
   }
 
   .hero-inner {
@@ -1892,15 +1865,8 @@ table.admin-table tr:hover td {
 
 /* 2. Small Mobile Adjustments (Under 480px) */
 @media (max-width: 480px) {
-  .brand-tagline {
-    display: none;
-  }
-  .brand-name {
-    font-size: 15px;
-  }
-  .brand-logo-wrap {
-    width: 32px;
-    height: 32px;
+  .brand-logo-svg {
+    height: 33px;
   }
   .action-icon-btn,
   .hamburger-btn {
