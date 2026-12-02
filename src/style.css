@@ -230,18 +230,19 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .nav-link-btn {
-  padding: 10px 16px;
+  padding: 9px 13px;
   border-radius: var(--radius-full);
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 600;
   color: #1e293b;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  white-space: nowrap;
 }
 
 .nav-link-btn:hover {

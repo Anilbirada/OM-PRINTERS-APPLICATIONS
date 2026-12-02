@@ -200,7 +200,7 @@ export default function BrandLogo({ variant = 'full', size = 44, height, classNa
       </text>
 
       {/* Signature CMYK-Prism Accent Underline */}
-      <rect x="61" y="40" width="166" height="3" rx="1.5" fill={`url(#${barId})`} />
+      <rect x="60" y="40" width="148" height="3" rx="1.5" fill={`url(#${barId})`} />
     </svg>
   );
 }
