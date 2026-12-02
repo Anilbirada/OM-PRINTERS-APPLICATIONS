@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import {
-  ShoppingBag, Search, Heart, User, Menu, Camera, Plus, Minus,
+  ShoppingCart, Search, Heart, User, Menu, Camera, Plus, Minus,
   Trash2, ArrowRight, Truck, ShieldCheck, Package,
   LayoutDashboard, LogOut, CheckCircle2, Phone, Sparkles, X, Filter,
   Wallet, Tag, Eye, EyeOff, AlertCircle, Printer, Layers, Award,
@@ -179,20 +179,20 @@ function App() {
       ...extra
     };
     setCart(prev => [...prev, item]);
-    notify(`Added ${qty} × ${product.name} (${item.selectedSize || item.size}) to your bag`);
+    notify(`Added ${qty} × ${product.name} (${item.selectedSize || item.size}) to your cart`);
     return true;
   };
 
   const updateCartItem = (uid, updatedFields) => {
     setCart(prev => prev.map(item => (item.uid === uid ? { ...item, ...updatedFields } : item)));
     setEditingCartItem(null);
-    notify('Updated item sample & size in your bag');
+    notify('Updated item sample & size in your cart');
     return true;
   };
 
   const removeFromCart = uid => {
     setCart(c => c.filter(item => item.uid !== uid));
-    notify('Item removed from your bag');
+    notify('Item removed from your cart');
   };
 
   const updateCartQty = (uid, delta) => {
@@ -333,7 +333,7 @@ function App() {
       openAuthModal('login');
       return notify('Please sign in or register to place your order.');
     }
-    if (cart.length === 0) return notify('Your bag is empty.');
+    if (cart.length === 0) return notify('Your cart is empty.');
 
     const fd = new FormData(e.currentTarget);
     const phone = fd.get('phone').trim();
@@ -534,8 +534,8 @@ function App() {
             </button>
 
             <button className="cart-pill-btn" onClick={() => navigate('cart')} aria-label="View Shopping Cart">
-              <ShoppingBag size={18} />
-              <span>Bag</span>
+              <ShoppingCart size={18} />
+              <span>Cart</span>
               <span className="badge-count" style={{ background: '#ffffff', color: '#1e1b85', minWidth: '22px', height: '22px', borderRadius: '50%', display: 'grid', placeItems: 'center', fontSize: '13px', fontWeight: '800' }}>
                 {totalCartCount}
               </span>
@@ -886,14 +886,14 @@ function App() {
         <main className="section">
           <div style={{ textAlign: 'center', marginBottom: '36px' }}>
             <span className="section-tag">YOUR SELECTION</span>
-            <h1 className="section-title">Shopping Bag</h1>
+            <h1 className="section-title">Shopping Cart</h1>
             <p className="section-subtitle">Review your selected dimensions, uploaded frame samples, and quantities before checkout.</p>
           </div>
 
           {cart.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '64px 20px', background: '#ffffff', borderRadius: '16px', border: '1.5px dashed #cbd5e1', maxWidth: '600px', margin: '0 auto' }}>
-              <ShoppingBag size={52} color="#94a3b8" style={{ margin: '0 auto 16px' }} />
-              <h3 style={{ fontSize: '20px', fontWeight: '800', marginBottom: '8px' }}>Your bag is currently empty</h3>
+              <ShoppingCart size={52} color="#94a3b8" style={{ margin: '0 auto 16px' }} />
+              <h3 style={{ fontSize: '20px', fontWeight: '800', marginBottom: '8px' }}>Your cart is currently empty</h3>
               <p style={{ fontSize: '15px', color: '#64748b', marginBottom: '24px' }}>Explore our MDF frames, acrylic photo frames, sunboard cutouts, and commercial prints.</p>
               <button className="btn btn-primary" onClick={() => navigate('shop')}>
                 Explore Products <ArrowRight size={16} />

@@ -600,8 +600,8 @@ export function PhotoCustomizer({
           {submitLabel
             ? submitLabel
             : photos.length
-            ? `Add ${qty} Custom Item(s) to Bag — ${money(activeUnitPrice * qty)}`
-            : `Add ${qty} to Bag — ${money(activeUnitPrice * qty)}`}
+            ? `Add ${qty} Custom Item(s) to Cart — ${money(activeUnitPrice * qty)}`
+            : `Add ${qty} to Cart — ${money(activeUnitPrice * qty)}`}
           <ArrowRight size={18} />
         </button>
       </section>
