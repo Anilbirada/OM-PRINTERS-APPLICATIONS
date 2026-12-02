@@ -431,8 +431,8 @@ export default function AdminDashboard({ go, onSignOut, actor, onDataSync }) {
         <div className="admin-brand">
           <img src="/logo.png" alt="OM PRINTS" />
           <div>
-            <b style={{ fontSize: '18px', letterSpacing: '0.5px' }}>OM PRINTS</b>
-            <small style={{ display: 'block', fontSize: '12px', color: '#cbd5e1', letterSpacing: '1px', fontWeight: '700' }}>ADMIN CONTROL</small>
+            <b style={{ fontSize: '18px', letterSpacing: '0.5px', color: '#0f172a' }}>OM PRINTS</b>
+            <small style={{ display: 'block', fontSize: '12px', color: '#4f46e5', letterSpacing: '1px', fontWeight: '700' }}>ADMIN CONTROL</small>
           </div>
         </div>
 
@@ -461,12 +461,12 @@ export default function AdminDashboard({ go, onSignOut, actor, onDataSync }) {
           ))}
         </nav>
 
-        <div style={{ paddingTop: '16px', borderTop: '1px solid rgba(255,255,255,0.1)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        <div style={{ paddingTop: '16px', borderTop: '1.5px solid #e2e8f0', display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <button className="admin-nav-item" onClick={() => go('home')}>
             <Eye size={18} />
             <span>Storefront</span>
           </button>
-          <button className="admin-nav-item" onClick={onSignOut} style={{ color: '#f87171' }}>
+          <button className="admin-nav-item" onClick={onSignOut} style={{ color: '#dc2626' }}>
             <LogOut size={18} />
             <span>Sign Out</span>
           </button>

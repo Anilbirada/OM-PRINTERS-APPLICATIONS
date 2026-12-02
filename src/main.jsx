@@ -399,10 +399,10 @@ function App() {
             <a href={`tel:${settings.phone}`}>
               <Phone size={13} /> {settings.phone}
             </a>
-            <a href={whatsappGeneralHref} target="_blank" rel="noopener noreferrer" style={{ color: '#4ade80' }}>
+            <a href={whatsappGeneralHref} target="_blank" rel="noopener noreferrer" style={{ color: '#15803d' }}>
               <MessageCircle size={13} /> WhatsApp
             </a>
-            <a href={settings.instagramUrl || 'https://www.instagram.com/omprints.in/'} target="_blank" rel="noopener noreferrer" style={{ color: '#f472b6' }}>
+            <a href={settings.instagramUrl || 'https://www.instagram.com/omprints.in/'} target="_blank" rel="noopener noreferrer" style={{ color: '#be185d' }}>
               <Instagram size={13} /> {settings.instagramHandle || '@omprints.in'}
             </a>
           </div>
@@ -572,7 +572,7 @@ function App() {
                   <button className="btn btn-lg btn-primary" onClick={() => { setCategory('All Products'); navigate('shop'); }}>
                     Explore All Products <ArrowRight size={18} />
                   </button>
-                  <button className="btn btn-lg btn-outline" style={{ background: 'rgba(255,255,255,0.08)', color: '#ffffff', borderColor: 'rgba(255,255,255,0.22)' }} onClick={() => { setCategory('Wall Frames'); navigate('shop'); }}>
+                  <button className="btn btn-lg btn-outline" onClick={() => { setCategory('Wall Frames'); navigate('shop'); }}>
                     <Camera size={18} /> Customize Photo Frame
                   </button>
                 </div>
@@ -1379,10 +1379,10 @@ function App() {
 
           <div className="footer-col">
             <h4>Visit Our Workshop</h4>
-            <p style={{ fontSize: '13.5px', lineHeight: '1.7', color: '#cbd5e1', marginBottom: '12px' }}>
+            <p style={{ fontSize: '13.5px', lineHeight: '1.7', color: '#475569', marginBottom: '12px' }}>
               {settings.address}
             </p>
-            <p style={{ fontSize: '14.5px', color: '#ffffff', fontWeight: '700' }}>
+            <p style={{ fontSize: '14.5px', color: '#0f172a', fontWeight: '700' }}>
               <Phone size={15} style={{ display: 'inline', marginRight: '6px', verticalAlign: 'middle' }} />
               {settings.phone}
             </p>
