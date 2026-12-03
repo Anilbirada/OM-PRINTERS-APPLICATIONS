@@ -14,6 +14,8 @@ import { PhotoCustomizer, SavedPhotos } from './PhotoCustomizer.jsx';
 import AdminDashboard from './AdminDashboard.jsx';
 import BrandLogo from './BrandLogo.jsx';
 import AiAssistantWidget from './AiAssistantWidget.jsx';
+import LuxuryHomepage from './LuxuryHomepage.jsx';
+import DesignStudioModal from './DesignStudioModal.jsx';
 import {
   getProducts, getOrders, createOrder, authenticate, createAccount,
   reviseOrderSample, getNotificationsForCustomer, markNotificationRead,
@@ -598,6 +600,14 @@ function App() {
   const [quotations, setQuotations] = useState([]);
   const [proofModalOrder, setProofModalOrder] = useState(null);
   const [proofComment, setProofComment] = useState('');
+  const [homeStudioOpen, setHomeStudioOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 36);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const pricingSummary = useMemo(
     () => calculateOrderPricing({ items: cart, couponCode: appliedCouponCode, applyDelivery: true }, products, settings),
@@ -891,8 +901,8 @@ function App() {
         </div>
       </div>
 
-      {/* Header & Sticky Navigation */}
-      <header className="navbar">
+      {/* Header & Sticky Navigation (Transparent overlay at top of Hero) */}
+      <header className={`navbar ${page === 'home' && !isScrolled ? 'navbar-transparent' : ''}`}>
         <div className="navbar-inner">
           <button
             className="hamburger-btn"
@@ -911,19 +921,16 @@ function App() {
               Home
             </button>
             <button className={`nav-link-btn ${page === 'shop' && category === 'All Products' ? 'active' : ''}`} onClick={() => { setCategory('All Products'); navigate('shop'); }}>
-              All Products
+              Products
             </button>
-            <button className={`nav-link-btn ${category === 'Wall Frames' ? 'active' : ''}`} onClick={() => { setCategory('Wall Frames'); navigate('shop'); }}>
-              MDF Frames
+            <button className={`nav-link-btn ${page === 'shop' && category !== 'All Products' ? 'active' : ''}`} onClick={() => { setCategory('Wall Frames'); navigate('shop'); }}>
+              Categories
             </button>
-            <button className={`nav-link-btn ${category === 'Acrylic Frames' ? 'active' : ''}`} onClick={() => { setCategory('Acrylic Frames'); navigate('shop'); }}>
-              Acrylic Frames <span className="badge-tag badge-new">New</span>
+            <button className="nav-link-btn" onClick={() => { if (page === 'home') { setHomeStudioOpen(true); } else { setCategory('Acrylic Frames'); navigate('shop'); } }}>
+              Custom Printing
             </button>
-            <button className={`nav-link-btn ${category === 'Sunboard Cutouts' ? 'active' : ''}`} onClick={() => { setCategory('Sunboard Cutouts'); navigate('shop'); }}>
-              Sunboard Cutout
-            </button>
-            <button className={`nav-link-btn ${category === 'Business Cards' ? 'active' : ''}`} onClick={() => { setCategory('Business Cards'); navigate('shop'); }}>
-              Business Cards
+            <button className={`nav-link-btn ${page === 'account' ? 'active' : ''}`} onClick={() => { if (user) navigate(user.role === 'admin' ? 'admin' : 'account'); else openAuthModal('login'); }}>
+              My Orders
             </button>
             {user?.role === 'admin' && (
               <button className="nav-link-btn" onClick={() => navigate('admin')} style={{ color: '#ec4899', fontWeight: '800' }}>
@@ -1026,316 +1033,30 @@ function App() {
         </div>
       </header>
 
-      {/* ================= PAGE: HOMEPAGE ================= */}
+      {/* ================= PAGE: HOMEPAGE (FULL-SCREEN 3D & GSAP LUXURY EXPERIENCE) ================= */}
       {page === 'home' && (
-        <main>
-          {/* Cinematic Animated Hero Section */}
-          <section className="hero-wrapper">
-            <video
-              className="hero-video-bg"
-              autoPlay
-              muted
-              loop
-              playsInline
-              preload="metadata"
-              poster="/videos/acrylic-frames-poster.webp"
-              aria-hidden="true"
-            >
-              <source src="/videos/acrylic-frames.mp4" type="video/mp4" />
-            </video>
-            <div className="hero-glass-overlay" aria-hidden="true" />
-
-            <div className="hero-inner">
-              <div className="hero-content">
-                <div className="hero-tag hero-anim-1">
-                  <Sparkles size={14} /> LUXURY PRINTING &amp; BESPOKE BRANDING STUDIO
-                </div>
-                <h1 className="hero-title hero-anim-2">
-                  Bring Your Ideas to Life with{' '}
-                  <em>Premium Printing.</em>
-                </h1>
-                <p className="hero-description hero-anim-3">
-                  From business cards and brochures to luxury packaging and customised branding, experience professional printing with exceptional quality and creativity.
-                </p>
-                <div className="hero-actions hero-anim-4">
-                  <button className="btn btn-lg btn-primary" onClick={() => { setCategory('All Products'); navigate('shop'); }}>
-                    Explore Our Products <ArrowRight size={18} />
-                  </button>
-                  <button className="btn btn-lg btn-outline" onClick={() => { setCategory('Business Cards'); navigate('shop'); }}>
-                    <Camera size={18} /> Start Your Order
-                  </button>
-                </div>
-                <div className="hero-stats-row hero-anim-4">
-                  <div className="hero-stat-item">
-                    <b>24–48 Hours</b>
-                    <span>Express Dispatch</span>
-                  </div>
-                  <div className="hero-stat-item">
-                    <b>12+ Standard Sizes</b>
-                    <span>4×6 in to 20×30 in &amp; A3/A4</span>
-                  </div>
-                  <div className="hero-stat-item">
-                    <b>Live Previews</b>
-                    <span>Digital Proofs &amp; Quality Checks</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="hero-reel-stage hero-anim-3">
-                <div className="hero-reel-video-box">
-                  <video
-                    autoPlay
-                    muted
-                    loop
-                    playsInline
-                    preload="metadata"
-                    poster="/videos/mdf-frames-poster.webp"
-                    aria-label="OM PRINTS Premium Printing & Framing Craftsmanship Reel"
-                  >
-                    <source src="/videos/acrylic-frames.mp4" type="video/mp4" />
-                    <source src="/videos/mdf-frames.mp4" type="video/mp4" />
-                  </video>
-                  <div style={{ position: 'absolute', bottom: '12px', left: '12px', background: 'rgba(15, 23, 42, 0.78)', color: '#ffffff', padding: '6px 12px', borderRadius: '999px', fontSize: '12px', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '6px', backdropFilter: 'blur(8px)' }}>
-                    <ShieldCheck size={14} color="#22d3ee" /> HD UV &amp; Archival Press
-                  </div>
-                </div>
-
-                <div className="hero-reel-pills">
-                  <button type="button" className="hero-reel-chip" onClick={() => { setCategory('Business Cards'); navigate('shop'); }}>
-                    <img src="/products/biz-card.svg" alt="Business Cards" />
-                    <div>
-                      <b>Business Cards</b>
-                      <span>450 GSM Velvet &amp; Foil</span>
-                    </div>
-                  </button>
-                  <button type="button" className="hero-reel-chip" onClick={() => { setCategory('Packaging & Labels'); navigate('shop'); }}>
-                    <img src="/products/packaging-box.svg" alt="Luxury Packaging" />
-                    <div>
-                      <b>Luxury Packaging</b>
-                      <span>Custom Die-Cut Boxes</span>
-                    </div>
-                  </button>
-                  <button type="button" className="hero-reel-chip" onClick={() => { setCategory('Acrylic Frames'); navigate('shop'); }}>
-                    <img src="/products/acrylic-frame.svg" alt="Crystal Acrylic Frames" />
-                    <div>
-                      <b>Acrylic Frames</b>
-                      <span>8mm Cast Crystal Print</span>
-                    </div>
-                  </button>
-                  <button type="button" className="hero-reel-chip" onClick={() => { setCategory('Brochures & Flyers'); navigate('shop'); }}>
-                    <img src="/products/brochure-tri.svg" alt="Brochures and Flyers" />
-                    <div>
-                      <b>Brochures &amp; Flyers</b>
-                      <span>CMYK Gloss &amp; Matte</span>
-                    </div>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* Trust Strip */}
-          <div className="trust-strip">
-            <div className="trust-strip-inner">
-              <div className="trust-item">
-                <div className="trust-icon-box"><Printer size={22} /></div>
-                <div className="trust-text">
-                  <b>High-Precision Printing</b>
-                  <p>Roland &amp; Canon archival pigment press</p>
-                </div>
-              </div>
-              <div className="trust-item">
-                <div className="trust-icon-box"><Layers size={22} /></div>
-                <div className="trust-text">
-                  <b>MDF, Acrylic &amp; Sunboard</b>
-                  <p>Multiple sizes from 4×6 in to 20×30 in</p>
-                </div>
-              </div>
-              <div className="trust-item">
-                <div className="trust-icon-box"><Truck size={22} /></div>
-                <div className="trust-text">
-                  <b>Doorstep Dispatch</b>
-                  <p>Safely packed &amp; tracked across India</p>
-                </div>
-              </div>
-              <div className="trust-item">
-                <div className="trust-icon-box"><Award size={22} /></div>
-                <div className="trust-text">
-                  <b>High-Res Originals Saved</b>
-                  <p>Fast previews without losing print DPI</p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Luxury 8-Category Printing & Branding Showcase */}
-          <section className="section">
-            <div className="section-header">
-              <div>
-                <span className="section-tag">SIGNATURE SERVICES</span>
-                <h2 className="section-title">Printing Categories Showcase</h2>
-                <p className="section-subtitle">Crafted commercial print, luxury packaging, wedding invites, stationery, and bespoke custom framing.</p>
-              </div>
-              <button className="btn btn-sm btn-outline" onClick={() => { setCategory('All Products'); navigate('shop'); }}>
-                Browse Full Catalogue <ArrowRight size={14} />
-              </button>
-            </div>
-            <div className="luxury-cat-grid">
-              {[
-                { title: 'Business Cards', badge: '450 GSM Velvet', img: '/products/biz-card.svg', desc: 'Velvet touch cardstock with raised metallic foil & custom corner options.', action: () => { setCategory('Business Cards'); navigate('shop'); } },
-                { title: 'Brochures & Flyers', badge: 'CMYK Tri-Fold', img: '/products/brochure-tri.svg', desc: 'Crisp machine-creased brochures on 170–300 GSM gloss or silk matte paper.', action: () => { setCategory('Brochures & Flyers'); navigate('shop'); } },
-                { title: 'Banners & Flex', badge: 'Large Format', img: '/products/flex-banner.svg', desc: 'Weatherproof 340 GSM star flex & backlit vinyl with reinforced eyelets.', action: () => { setCategory('Flex & Banners'); navigate('shop'); } },
-                { title: 'Packaging & Labels', badge: 'Custom Die-Cut', img: '/products/packaging-box.svg', desc: 'Rigid presentation cartons, spot UV sleeves & waterproof vinyl labels.', action: () => { setCategory('Packaging & Labels'); navigate('shop'); } },
-                { title: 'Posters & Marketing Materials', badge: 'Archival Pigment', img: '/products/poster-large.svg', desc: '12-color satin photo posters & exhibition displays with zero color bleed.', action: () => { setCategory('Posters & Large Format'); navigate('shop'); } },
-                { title: 'Wedding & Invitation Cards', badge: 'Bespoke Quote', img: '/products/invitation-card.svg', desc: 'Custom luxury wedding suites & gold-foil invites tailored via quote request.', action: () => { if (!user) { openAuthModal('login'); notify('Sign in to request a custom invitation quote.'); } else { setQuoteModalOpen(true); } } },
-                { title: 'Corporate Stationery', badge: '100 GSM Bond', img: '/products/stationery-kit.svg', desc: 'Branded letterheads, peel-and-seal envelopes & executive memo pads.', action: () => { setCategory('Corporate Stationery'); navigate('shop'); } },
-                { title: 'Custom Printing Solutions', badge: 'MDF & Acrylic', img: '/products/sunboard-cutout.svg', desc: '8mm crystal acrylic prints, MDF collages & precision contour sunboard cutouts.', action: () => { setCategory('Acrylic Frames'); navigate('shop'); } }
-              ].map(item => (
-                <button key={item.title} type="button" className="luxury-cat-card" onClick={item.action}>
-                  <div className="luxury-cat-media">
-                    <span className="luxury-cat-badge">{item.badge}</span>
-                    <img src={item.img} alt={item.title} loading="lazy" />
-                  </div>
-                  <div className="luxury-cat-body">
-                    <h3>{item.title}</h3>
-                    <p>{item.desc}</p>
-                    <span className="luxury-cat-link">Explore <ArrowRight size={14} /></span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          {/* Promotional Product Videos Section (Acrylic Photo Frames & MDF Frames) */}
-          <section className="section" style={{ paddingBottom: '28px' }}>
-            <div className="section-header">
-              <div>
-                <span className="section-tag">FEATURED PRODUCT SHOWCASE</span>
-                <h2 className="section-title">Acrylic &amp; MDF Photo Frames in Motion</h2>
-                <p className="section-subtitle">Explore our signature crystal-clear acrylic prints and handcrafted MDF collage frames.</p>
-              </div>
-            </div>
-            <div className="video-showcase-grid">
-              <LazyPromoVideo
-                src="/videos/acrylic-frames.mp4"
-                poster="/videos/acrylic-frames-poster.webp"
-                badge="CRYSTAL CLARITY"
-                title="Acrylic Photo Frames"
-                subtitle="8mm diamond-polished cast acrylic with vibrant HD UV printing and chrome standoff hardware."
-                actionLabel="Shop Acrylic Frames"
-                onAction={() => { setCategory('Acrylic Frames'); navigate('shop'); }}
-              />
-              <LazyPromoVideo
-                src="/videos/mdf-frames.mp4"
-                poster="/videos/mdf-frames-poster.webp"
-                badge="HANDCRAFTED COLLAGES"
-                title="MDF Photo Frames"
-                subtitle="Custom wall and tabletop MDF frames in 12+ standard dimensions or your own custom size."
-                actionLabel="Shop MDF Frames"
-                onAction={() => { setCategory('Wall Frames'); navigate('shop'); }}
-              />
-            </div>
-          </section>
-
-          {/* Shop by Category Section */}
-          <section className="section">
-            <div className="section-header">
-              <div>
-                <span className="section-tag">COMPLETE CATALOGUE</span>
-                <h2 className="section-title">Explore Printing Categories</h2>
-                <p className="section-subtitle">MDF wall frames, crystal acrylic frames, sunboard cutouts, business cards &amp; keepsakes.</p>
-              </div>
-              <button className="btn btn-sm btn-outline" onClick={() => { setCategory('All Products'); navigate('shop'); }}>
-                View All Categories <ArrowRight size={14} />
-              </button>
-            </div>
-            <div className="categories-grid">
-              {[
-                { name: 'Wall Frames', icon: '🖼️', desc: 'MDF collages & custom sizes' },
-                { name: 'Acrylic Frames', icon: '💎', desc: '8mm glass & desk blocks' },
-                { name: 'Table Frames', icon: '📸', desc: 'Desk & shelf MDF frames' },
-                { name: 'Sunboard Cutouts', icon: '🪧', desc: '5mm rigid die-cut standees' },
-                { name: 'Business Cards', icon: '📇', desc: '450 GSM velvet & foil (BIZ-01)' },
-                { name: 'Clocks', icon: '🕰️', desc: 'Custom photo timepieces' },
-                { name: 'Mugs & Bottles', icon: '☕', desc: 'Ceramic, magic, sippers' },
-                { name: 'Keychains', icon: '🔑', desc: 'MDF & engraved metal' },
-                { name: 'Trophies', icon: '🏆', desc: 'Acrylic & gold awards' },
-                { name: 'Photo Gifts', icon: '🎁', desc: 'LED frames & keepsakes' },
-                { name: 'Brochures & Flyers', icon: '📄', desc: 'Gloss & matte tri-folds' },
-                { name: 'Flex & Banners', icon: '🎪', desc: 'Weatherproof star flex' }
-              ].map(catItem => (
-                <button
-                  key={catItem.name}
-                  className="category-card"
-                  onClick={() => { setCategory(catItem.name); navigate('shop'); }}
-                >
-                  <div className="category-icon">{catItem.icon}</div>
-                  <b>{catItem.name}</b>
-                  <span>{catItem.desc}</span>
-                </button>
-              ))}
-            </div>
-          </section>
-
-          {/* Horizontal Scrollable Product Carousel Shelves */}
-          <ProductCarouselShelf
-            eyebrow="MEMORIES MADE"
-            title="Personalised Photo Gifts"
-            subtitle="Turn memories into gifts they'll keep."
-            items={products.filter(p =>
-              p.active !== false &&
-              ['Acrylic Frames', 'Mugs & Bottles', 'Table Frames', 'Clocks', 'Photo Gifts', 'Keychains', 'Trophies'].includes(p.cat)
-            )}
-            wishlist={wishlist}
-            onToggleWishlist={toggleWishlist}
-            onSelectProduct={setSelectedProduct}
-            onSeeAll={() => { setCategory('All Products'); navigate('shop'); }}
-          />
-
-          <ProductCarouselShelf
-            eyebrow="HANDCRAFTED COLLAGES"
-            title="MDF Wall & Collage Frames"
-            subtitle="Custom wall frames in 12+ standard dimensions or your own custom size."
-            items={products.filter(p => p.active !== false && p.cat === 'Wall Frames')}
-            wishlist={wishlist}
-            onToggleWishlist={toggleWishlist}
-            onSelectProduct={setSelectedProduct}
-            onSeeAll={() => { setCategory('Wall Frames'); navigate('shop'); }}
-          />
-
-          <ProductCarouselShelf
-            eyebrow="COMMERCIAL & SIGNAGE"
-            title="Commercial Print & Signage"
-            subtitle="Sunboard cutouts, business cards, brochures, flex banners & packaging."
-            items={products.filter(p =>
-              p.active !== false &&
-              ['Sunboard Cutouts', 'Business Cards', 'Brochures & Flyers', 'Flex & Banners', 'Posters & Large Format', 'Packaging & Labels', 'Corporate Stationery'].includes(p.cat)
-            )}
-            wishlist={wishlist}
-            onToggleWishlist={toggleWishlist}
-            onSelectProduct={setSelectedProduct}
-            onSeeAll={() => { setCategory('Business Cards'); navigate('shop'); }}
-          />
-
-          {/* Direct Social & WhatsApp Contact Banner */}
-          <div className="custom-cta-banner">
-            <div className="cta-text-block">
-              <span className="badge-tag badge-new" style={{ marginBottom: '14px', display: 'inline-block' }}>
-                DIRECT STORE SUPPORT
-              </span>
-              <h2>Need a custom frame size or bulk quote?<br /><em>Connect with OM PRINTS directly.</em></h2>
-              <p>Message our Bangalore workshop on WhatsApp for custom MDF dimensions, or follow our Instagram for finished customer frame showcases.</p>
-              <div style={{ display: 'flex', gap: '14px', flexWrap: 'wrap' }}>
-                <a href={whatsappGeneralHref} target="_blank" rel="noopener noreferrer" className="btn btn-lg" style={{ background: '#16a34a', color: '#ffffff', textDecoration: 'none' }}>
-                  <MessageCircle size={19} /> Chat on WhatsApp
-                </a>
-                <a href={settings.instagramUrl || 'https://www.instagram.com/omprints.in/'} target="_blank" rel="noopener noreferrer" className="btn btn-lg" style={{ background: 'linear-gradient(135deg, #ec4899, #8b5cf6)', color: '#ffffff', textDecoration: 'none' }}>
-                  <Instagram size={19} /> Follow on Instagram
-                </a>
-              </div>
-            </div>
-          </div>
-        </main>
+        <LuxuryHomepage
+          products={products}
+          wishlist={wishlist}
+          onToggleWishlist={toggleWishlist}
+          onSelectProduct={setSelectedProduct}
+          onNavigateShop={cat => {
+            setCategory(cat || 'All Products');
+            navigate('shop');
+          }}
+          onCreateDesign={() => setHomeStudioOpen(true)}
+          onRequestQuote={() => {
+            if (!user) {
+              openAuthModal('login');
+              notify('Sign in to submit a custom quotation request.');
+            } else {
+              setQuoteModalOpen(true);
+            }
+          }}
+          settings={settings}
+          whatsappGeneralHref={whatsappGeneralHref}
+          ProductCarouselShelf={ProductCarouselShelf}
+        />
       )}
 
       {/* ================= PAGE: SHOP ================= */}
@@ -2269,6 +1990,22 @@ function App() {
             </form>
           </div>
         </div>
+      )}
+
+      {/* ================= MODAL: HOMEPAGE DESIGN STUDIO LAUNCHER ================= */}
+      {homeStudioOpen && (
+        <DesignStudioModal
+          product={products[0]}
+          ownerEmail={user?.email || 'guest'}
+          onClose={() => setHomeStudioOpen(false)}
+          onAttachDesign={designAsset => {
+            setSharedPhoto(designAsset);
+            setHomeStudioOpen(false);
+            setCategory('Business Cards');
+            navigate('shop');
+            notify('Design saved! Choose any product to attach your artwork.');
+          }}
+        />
       )}
 
       {/* ================= MODAL: AUTHENTICATION ================= */}
