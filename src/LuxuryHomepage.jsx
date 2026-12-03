@@ -15,7 +15,6 @@ export default function LuxuryHomepage({
   onSelectProduct,
   onNavigateShop,
   onCreateDesign,
-  onRequestQuote,
   settings,
   whatsappGeneralHref,
   ProductCarouselShelf
@@ -262,14 +261,14 @@ export default function LuxuryHomepage({
               Bespoke Keepsakes &amp; Personalised Suites.
             </h2>
             <p className="lx-section-desc">
-              From bespoke gold-foil invitations and custom-dimension MDF collages to crystal acrylic desk blocks—design online in Studio or request a tailored quotation.
+              From bespoke gold-foil invitations and custom-dimension MDF collages to crystal acrylic desk blocks—design online in Studio or configure custom dimensions directly on any product.
             </p>
             <div className="lx-inline-links">
               <button type="button" className="lx-btn-dark" onClick={onCreateDesign}>
                 Open Online Design Studio <ArrowRight size={16} />
               </button>
-              <button type="button" className="lx-btn-ghost" onClick={onRequestQuote}>
-                Request Custom Quote
+              <button type="button" className="lx-btn-ghost" onClick={() => onNavigateShop('Wall Frames')}>
+                Explore Custom Frames
               </button>
             </div>
           </div>

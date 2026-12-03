@@ -26,7 +26,7 @@ import { downloadOriginalMedia } from './mediaStore.js';
 import BrandLogo from './BrandLogo.jsx';
 import {
   ProductionQCView, InventorySuppliersView, MachinesView,
-  QuotationsView, FinanceOpsView
+  FinanceOpsView
 } from './AdminOperationsTabs.jsx';
 
 const money = val => '₹' + Number(val || 0).toLocaleString('en-IN');
@@ -447,7 +447,6 @@ export default function AdminDashboard({ go, onSignOut, actor, onDataSync }) {
             ['Overview', LayoutDashboard],
             ['Orders', ShoppingBag, pendingOrders],
             ['Production & QC', Printer, inProductionOrders],
-            ['Quotations', FileText],
             ['Samples', ImageIcon, samples.length],
             ['Custom Sizes', Ruler, customSizeReqs.filter(r => r.status === 'Pending Review').length],
             ['Products', Boxes],
@@ -1352,9 +1351,6 @@ export default function AdminDashboard({ go, onSignOut, actor, onDataSync }) {
         )}
         {tab === 'Machines' && (
           <MachinesView actor={actor} showToast={showToast} />
-        )}
-        {tab === 'Quotations' && (
-          <QuotationsView actor={actor} onRefresh={refreshAll} showToast={showToast} showError={showError} />
         )}
         {tab === 'Finance & Coupons' && (
           <FinanceOpsView orders={orders} actor={actor} showToast={showToast} showError={showError} />

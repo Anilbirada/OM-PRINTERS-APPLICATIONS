@@ -9,7 +9,6 @@ import {
   getInventory, saveInventoryItem, recordStockTransaction, getStockTransactions,
   getSuppliers, saveSupplier,
   getMachines, saveMachine, recordMachineMaintenance,
-  getQuotations, prepareQuotation, convertQuotationToOrder,
   getExpenses, addExpense, deleteExpense, computeOrderProfitability, computeBusinessProfitability,
   getCoupons, saveCoupon, deleteCoupon,
   getCategories, addCategory, deleteCategory
@@ -422,103 +421,6 @@ export function MachinesView({ actor, showToast }) {
         </div>
         <button type="submit" className="btn btn-primary"><Plus size={15} /> Add Machine</button>
       </form>
-    </div>
-  );
-}
-
-export function QuotationsView({ actor, onRefresh, showToast, showError }) {
-  const [quotes, setQuotes] = useState(() => getQuotations(actor));
-  const [activeId, setActiveId] = useState(() => quotes[0]?.id || '');
-  const [matCost, setMatCost] = useState('1200');
-  const [prodCost, setProdCost] = useState('800');
-  const [discount, setDiscount] = useState('0');
-  const [delivery, setDelivery] = useState('0');
-  const [remarks, setRemarks] = useState('');
-
-  const reload = () => setQuotes(getQuotations(actor));
-  const activeQuote = quotes.find(q => q.id === activeId) || quotes[0] || null;
-
-  const handleSendQuote = e => {
-    e.preventDefault();
-    if (!activeQuote) return;
-    try {
-      prepareQuotation(activeQuote.id, {
-        materialCost: Number(matCost),
-        productionCost: Number(prodCost),
-        discount: Number(discount),
-        deliveryCharge: Number(delivery),
-        gstRate: 18,
-        adminRemarks: remarks
-      }, actor);
-      reload();
-      showToast(`Quotation ${activeQuote.id} sent to customer`);
-    } catch (err) {
-      showError(err.message);
-    }
-  };
-
-  const handleConvert = id => {
-    try {
-      const order = convertQuotationToOrder(id, actor);
-      reload();
-      onRefresh();
-      showToast(`Converted to Order ${order.id}`);
-    } catch (err) {
-      showError(err.message);
-    }
-  };
-
-  return (
-    <div style={{ display: 'grid', gap: '20px' }}>
-      <div className="admin-panel">
-        <h3 style={{ fontSize: '17px', fontWeight: '800', marginBottom: '12px' }}>Custom Quotations ({quotes.length})</h3>
-        {quotes.length === 0 ? (
-          <p style={{ color: '#64748b', fontSize: '13.5px' }}>No customer quotation requests submitted yet.</p>
-        ) : (
-          <table className="admin-table">
-            <thead><tr><th>Quote ID</th><th>Customer</th><th>Product &amp; Qty</th><th>Total</th><th>Status</th><th>Action</th></tr></thead>
-            <tbody>
-              {quotes.map(q => (
-                <tr key={q.id}>
-                  <td><b>{q.id}</b></td>
-                  <td>{q.customerName}<br /><small style={{ color: '#64748b' }}>{q.customerEmail}</small></td>
-                  <td>{q.productName} × {q.quantity}<br /><small style={{ color: '#64748b' }}>{q.specifications}</small></td>
-                  <td><b>{q.quotedTotal ? money(q.quotedTotal) : 'Pending'}</b></td>
-                  <td><span className="status-badge status-confirmed">{q.status}</span></td>
-                  <td style={{ display: 'flex', gap: '6px' }}>
-                    <button type="button" className="btn btn-sm btn-outline" onClick={() => setActiveId(q.id)}>Price Quote</button>
-                    {q.status === 'Accepted' && !q.convertedOrderId && (
-                      <button type="button" className="btn btn-sm btn-primary" onClick={() => handleConvert(q.id)}>
-                        Convert to Order <ArrowRight size={13} />
-                      </button>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
-
-      {activeQuote && (
-        <form className="admin-panel" onSubmit={handleSendQuote} style={{ display: 'grid', gap: '12px' }}>
-          <h3 style={{ fontSize: '16px', fontWeight: '800', margin: 0 }}>
-            <FileText size={16} style={{ display: 'inline', marginRight: '6px' }} />
-            Prepare Quotation for {activeQuote.id} ({activeQuote.productName})
-          </h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px' }}>
-            <div className="form-group" style={{ margin: 0 }}><label>Material Cost (₹)</label><input className="form-control" type="number" value={matCost} onChange={e => setMatCost(e.target.value)} /></div>
-            <div className="form-group" style={{ margin: 0 }}><label>Production Cost (₹)</label><input className="form-control" type="number" value={prodCost} onChange={e => setProdCost(e.target.value)} /></div>
-            <div className="form-group" style={{ margin: 0 }}><label>Discount (₹)</label><input className="form-control" type="number" value={discount} onChange={e => setDiscount(e.target.value)} /></div>
-            <div className="form-group" style={{ margin: 0 }}><label>Delivery (₹)</label><input className="form-control" type="number" value={delivery} onChange={e => setDelivery(e.target.value)} /></div>
-          </div>
-          <input className="form-control" value={remarks} onChange={e => setRemarks(e.target.value)} placeholder="Specification & turnaround remarks for customer..." />
-          <div style={{ display: 'flex', gap: '10px' }}>
-            <button type="submit" className="btn btn-primary btn-sm">Send Official Quote (18% GST)</button>
-            <button type="button" className="btn btn-outline btn-sm" onClick={() => window.print()}>Print / Save PDF</button>
-          </div>
-        </form>
-      )}
     </div>
   );
 }

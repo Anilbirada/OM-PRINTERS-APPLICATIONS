@@ -56,9 +56,9 @@ export function answerAssistantQuery(question, user = null) {
     };
   }
 
-  if (q.includes('quote') || q.includes('quotation') || q.includes('bulk') || q.includes('custom size')) {
+  if (q.includes('bulk') || q.includes('custom size') || q.includes('discount')) {
     return {
-      text: 'You can request a custom quotation directly from your Customer Account ("Request Custom Quotation") or enter custom dimensions inside any MDF/Acrylic frame product. Bulk orders of 5+ units get 5% off and 10+ units get 10% off automatically!'
+      text: 'You can enter custom dimensions inside any MDF or Acrylic frame product, or order in bulk directly—orders of 5+ units get 5% off and 10+ units get 10% off automatically!'
     };
   }
 
@@ -81,11 +81,11 @@ export function answerAssistantQuery(question, user = null) {
   }
 
   return {
-    text: `I could not match that to a specific database record. You can browse our ${products.length} live products, request a custom quotation, or reach OM PRINTS support directly at ${settings.phone} (${settings.email}).`
+    text: `I could not match that to a specific database record. You can browse our ${products.length} live products or reach OM PRINTS support directly at ${settings.phone} (${settings.email}).`
   };
 }
 
-export default function AiAssistantWidget({ user, onOpenQuote }) {
+export default function AiAssistantWidget({ user }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState('');
   const [messages, setMessages] = useState([
@@ -193,15 +193,6 @@ export default function AiAssistantWidget({ user, onOpenQuote }) {
                 {chip}
               </button>
             ))}
-            {onOpenQuote && (
-              <button
-                type="button"
-                onClick={() => { setOpen(false); onOpenQuote(); }}
-                style={{ fontSize: '11px', fontWeight: '700', padding: '4px 9px', borderRadius: '999px', background: '#ecfdf5', color: '#15803d', display: 'inline-flex', alignItems: 'center', gap: '3px' }}
-              >
-                Request Bulk Quote <ArrowRight size={11} />
-              </button>
-            )}
           </div>
 
           <form

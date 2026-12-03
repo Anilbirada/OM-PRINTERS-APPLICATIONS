@@ -20,8 +20,7 @@ import {
   getProducts, getOrders, createOrder, authenticate, createAccount,
   reviseOrderSample, getNotificationsForCustomer, markNotificationRead,
   markAllNotificationsRead, CATEGORIES, getSettings, formatDimensionsDisplay,
-  calculateOrderPricing, validateCoupon, respondToDesignProof,
-  getQuotations, createQuotationRequest, respondToQuotation
+  calculateOrderPricing, validateCoupon, respondToDesignProof
 } from './db.js';
 
 const money = n => '₹' + Number(n || 0).toLocaleString('en-IN');
@@ -596,8 +595,6 @@ function App() {
   const [placedOrder, setPlacedOrder] = useState(null);
   const [couponInput, setCouponInput] = useState('');
   const [appliedCouponCode, setAppliedCouponCode] = useState('');
-  const [quoteModalOpen, setQuoteModalOpen] = useState(false);
-  const [quotations, setQuotations] = useState([]);
   const [proofModalOrder, setProofModalOrder] = useState(null);
   const [proofComment, setProofComment] = useState('');
   const [homeStudioOpen, setHomeStudioOpen] = useState(false);
@@ -620,7 +617,6 @@ function App() {
     setSettings(getSettings());
     if (user?.email) {
       setNotifications(getNotificationsForCustomer(user.email));
-      setQuotations(getQuotations(user));
     }
   };
 
@@ -631,10 +627,8 @@ function App() {
     try { localStorage.setItem('om_user', JSON.stringify(user)); } catch (e) {}
     if (user?.email && user.role !== 'admin') {
       setNotifications(getNotificationsForCustomer(user.email));
-      setQuotations(getQuotations(user));
     } else {
       setNotifications([]);
-      setQuotations([]);
     }
   }, [user]);
   useEffect(() => {
@@ -1045,14 +1039,6 @@ function App() {
             navigate('shop');
           }}
           onCreateDesign={() => setHomeStudioOpen(true)}
-          onRequestQuote={() => {
-            if (!user) {
-              openAuthModal('login');
-              notify('Sign in to submit a custom quotation request.');
-            } else {
-              setQuoteModalOpen(true);
-            }
-          }}
           settings={settings}
           whatsappGeneralHref={whatsappGeneralHref}
           ProductCarouselShelf={ProductCarouselShelf}
@@ -1710,68 +1696,6 @@ function App() {
                   </table>
                 </div>
               </div>
-
-              {/* Customer Custom Quotations Section */}
-              <div style={{ background: '#ffffff', padding: '24px', borderRadius: '16px', border: '1.5px solid #e2e8f0' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '10px' }}>
-                  <h3 style={{ fontSize: '18px', fontWeight: '800', margin: 0 }}>
-                    <FileText size={18} style={{ display: 'inline', marginRight: '6px', verticalAlign: 'middle' }} />
-                    Custom &amp; Bulk Quotations ({quotations.length})
-                  </h3>
-                  <button type="button" className="btn btn-sm btn-primary" onClick={() => setQuoteModalOpen(true)}>
-                    <Plus size={14} /> Request Quotation
-                  </button>
-                </div>
-
-                {quotations.length === 0 ? (
-                  <p style={{ fontSize: '13.5px', color: '#64748b', margin: 0 }}>
-                    Need bulk pricing or custom dimensions? Submit a quotation request and Super Admin will send an official quote here.
-                  </p>
-                ) : (
-                  <div style={{ display: 'grid', gap: '10px' }}>
-                    {quotations.map(q => (
-                      <div key={q.id} style={{ padding: '14px', border: '1.5px solid #e2e8f0', borderRadius: '12px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
-                        <div>
-                          <b>{q.id} — {q.productName} (Qty: {q.quantity})</b>
-                          <div style={{ fontSize: '12.5px', color: '#475569' }}>{q.specifications}</div>
-                          <div style={{ fontSize: '12.5px', marginTop: '4px' }}>
-                            Status: <b style={{ color: '#4f46e5' }}>{q.status}</b>
-                            {q.quotedTotal > 0 && ` · Quoted Total: ${money(q.quotedTotal)} (incl. ${q.gstRate}% GST)`}
-                          </div>
-                        </div>
-                        {q.status === 'Quoted' && (
-                          <div style={{ display: 'flex', gap: '8px' }}>
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-primary"
-                              style={{ background: '#16a34a' }}
-                              onClick={() => {
-                                respondToQuotation(q.id, 'Accepted', 'Accepted by customer', user);
-                                setQuotations(getQuotations(user));
-                                notify(`Accepted Quotation #${q.id}`);
-                              }}
-                            >
-                              <ThumbsUp size={13} /> Accept Quote
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-outline"
-                              style={{ color: '#dc2626' }}
-                              onClick={() => {
-                                respondToQuotation(q.id, 'Rejected', 'Declined by customer', user);
-                                setQuotations(getQuotations(user));
-                                notify(`Declined Quotation #${q.id}`);
-                              }}
-                            >
-                              <ThumbsDown size={13} /> Reject
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
             </div>
           </div>
         </main>
@@ -1873,17 +1797,7 @@ function App() {
             <MessageCircle size={22} />
             <span>WhatsApp Order Help</span>
           </a>
-          <AiAssistantWidget
-            user={user}
-            onOpenQuote={() => {
-              if (!user) {
-                openAuthModal('login');
-                notify('Please sign in to request a custom quotation.');
-              } else {
-                setQuoteModalOpen(true);
-              }
-            }}
-          />
+          <AiAssistantWidget user={user} />
         </>
       )}
 
@@ -1948,46 +1862,6 @@ function App() {
                 </div>
               ))}
             </div>
-          </div>
-        </div>
-      )}
-
-      {/* ================= MODAL: REQUEST CUSTOM QUOTATION ================= */}
-      {quoteModalOpen && user && (
-        <div className="modal-overlay" onClick={() => setQuoteModalOpen(false)}>
-          <div className="modal-content" style={{ maxWidth: '520px' }} onClick={e => e.stopPropagation()}>
-            <button className="modal-close-btn" onClick={() => setQuoteModalOpen(false)} aria-label="Close"><X size={18} /></button>
-            <span className="section-tag">BULK &amp; CUSTOM QUOTATION</span>
-            <h2 style={{ fontSize: '22px', fontWeight: '800', margin: '4px 0 14px' }}>Request Custom Quote</h2>
-            <form
-              onSubmit={e => {
-                e.preventDefault();
-                const fd = new FormData(e.currentTarget);
-                createQuotationRequest({
-                  productName: fd.get('productName'),
-                  quantity: Number(fd.get('quantity')),
-                  specifications: fd.get('specifications')
-                }, user);
-                setQuotations(getQuotations(user));
-                setQuoteModalOpen(false);
-                notify('Quotation request submitted to Super Admin!');
-              }}
-              style={{ display: 'grid', gap: '12px' }}
-            >
-              <div className="form-group">
-                <label>Product / Requirement</label>
-                <input className="form-control" name="productName" placeholder="e.g. 500 Corporate Welcome Kits / Custom Acrylic" required />
-              </div>
-              <div className="form-group">
-                <label>Quantity</label>
-                <input className="form-control" name="quantity" type="number" min="1" defaultValue="100" required />
-              </div>
-              <div className="form-group">
-                <label>Specifications (Dimensions, GSM, Material, Finishing)</label>
-                <textarea className="form-control" name="specifications" rows="3" placeholder="Describe dimensions, paper/material GSM, lamination, delivery deadline..." required />
-              </div>
-              <button type="submit" className="btn btn-primary btn-full">Submit Quotation Request</button>
-            </form>
           </div>
         </div>
       )}
