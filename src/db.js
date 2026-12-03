@@ -115,17 +115,27 @@ function buildFrameSizes(primaryLabel, primaryPrice, multiplier = 1) {
 // keeps only confirmed BIZ-01 in Business Cards (second design pending owner confirmation);
 // adds Acrylic Frames and Sunboard Cutout.
 export const SEED_PRODUCTS = [
-  // Confirmed Commercial Business Card (Only BIZ-01; second design pending owner confirmation)
+  // Confirmed Commercial Business Card (Only BIZ-01; 300 GSM, Standard/Square, Matte/Glossy/Premium Raised Metallic Foil)
   {
     id: 'BIZ-01',
-    name: 'Premium Velvet Business Cards',
+    name: 'Premium Commercial Business Cards',
     cat: 'Business Cards',
     price: 499,
-    size: '3.5 × 2.0 in',
+    size: 'Standard (3.5 × 2.0 in)',
     sizeCm: '8.9 × 5.1 cm',
     tag: 'Bestseller',
-    desc: '450 GSM velvet touch cardstock with optional raised gold/silver metallic foil embellishment.',
-    specifications: ['450 GSM Art Card', 'Velvet Soft-Touch Lamination', 'Raised Metallic Foil Options', 'Round or Sharp Corners', 'Pack of 100/500/1000'],
+    desc: 'Crisp 300 GSM commercial business cards with Matte, Glossy, or Premium Raised Metallic Foil finishing.',
+    specifications: [
+      '300 GSM Commercial Cardstock',
+      'Standard (3.5 × 2.0 in) & Square (2.5 × 2.5 in)',
+      'Matte Lamination, Glossy Lamination & Premium Raised Metallic Foil',
+      'Pack of 100 / 200 / 500 / 1000'
+    ],
+    sizeOptions: [
+      { label: 'Standard (3.5 × 2.0 in)', sizeCm: '8.9 × 5.1 cm', price: 499, enabled: true, isDefault: true },
+      { label: 'Square (2.5 × 2.5 in)', sizeCm: '6.4 × 6.4 cm', price: 549, enabled: true }
+    ],
+    qtyOptions: [100, 200, 500, 1000],
     minQty: 100,
     unit: 'cards',
     image: '/products/biz-card.svg',
@@ -133,7 +143,7 @@ export const SEED_PRODUCTS = [
     active: true
   },
 
-  // Acrylic Photo Frames (New Category)
+  // Acrylic Photo Frames (5 mm / 8 mm thickness + Sparkle / Matte / Glossy Lamination)
   {
     id: 'ACR-01',
     name: 'Crystal Clear Acrylic Wall Frame',
@@ -142,35 +152,18 @@ export const SEED_PRODUCTS = [
     size: '12 × 18 in',
     sizeCm: '30.5 × 45.7 cm',
     tag: 'New',
-    desc: 'High-gloss 8mm cast acrylic wall photo frame with HD UV direct printing and chrome standoff mounting bolts.',
-    specifications: ['8mm Crystal Clear Cast Acrylic', 'Direct UV Fade-Proof Printing', '4 Chrome Standoff Wall Bolts Included', 'Diamond-Polished Edges'],
+    desc: 'Cast acrylic photo frame available in 5 mm and 8 mm thickness with Sparkle, Matte, or Glossy Lamination.',
+    specifications: [
+      '5 mm or 8 mm Cast Acrylic Thickness',
+      'Sparkle, Matte or Glossy Lamination',
+      'Direct HD UV Fade-Proof Printing',
+      'Chrome Standoff Mounting Hardware Included'
+    ],
     sizeOptions: buildFrameSizes('12 × 18 in', 899, 1.25),
     supportsCustomSize: true,
     customizable: true,
     image: '/products/acrylic-frame.svg',
     color: '#e0f2fe',
-    active: true
-  },
-  {
-    id: 'ACR-02',
-    name: 'Magnetic Acrylic Desk Photo Block',
-    cat: 'Acrylic Frames',
-    price: 549,
-    size: '6 × 8 in',
-    sizeCm: '15.2 × 20.3 cm',
-    tag: 'Popular',
-    desc: 'Freestanding 20mm thick optical crystal acrylic desk photo block with corner neodymium magnets.',
-    specifications: ['20mm Freestanding Optical Acrylic', '4 Corner Strong Magnets', 'Easy Photo Swap or Direct UV Print', 'Gift Box Ready'],
-    sizeOptions: [
-      { label: '4 × 6 in', sizeCm: '10.2 × 15.2 cm', price: 399, enabled: true },
-      { label: '6 × 8 in', sizeCm: '15.2 × 20.3 cm', price: 549, enabled: true, isDefault: true },
-      { label: '8 × 10 in', sizeCm: '20.3 × 25.4 cm', price: 699, enabled: true },
-      { label: 'A4', sizeCm: '21.0 × 29.7 cm', price: 799, enabled: true }
-    ],
-    supportsCustomSize: true,
-    customizable: true,
-    image: '/products/acrylic-desk.svg',
-    color: '#fce7f3',
     active: true
   },
 
@@ -203,18 +196,20 @@ export const SEED_PRODUCTS = [
   // Other Commercial Print Services
   {
     id: 'BRO-01',
-    name: 'Gloss & Matte Tri-Fold Brochures',
+    name: 'Gloss & Matte Brochures',
     cat: 'Brochures & Flyers',
     price: 899,
     size: 'A4',
     sizeCm: '21.0 × 29.7 cm',
     tag: 'Popular',
-    desc: 'High-impact promotional trifold brochures printed on 170-300 GSM premium gloss/matte art paper.',
-    specifications: ['170/250/300 GSM Art Paper', 'Precision Machine Creased', 'Full Color Both Sides (CMYK)', 'High Gloss or Silky Matte Finish'],
+    desc: 'High-impact promotional brochures with Glossy or Matte finishing across A4, A3, and Tri-Fold sizes.',
+    specifications: ['Glossy & Matte Finishing Options', 'Precision Machine Creased', 'Full Color Both Sides (CMYK)', 'Paper & GSM Configurable in Admin'],
     sizeOptions: [
       { label: 'A4', sizeCm: '21.0 × 29.7 cm', price: 899, enabled: true, isDefault: true },
-      { label: 'A3', sizeCm: '29.7 × 42.0 cm', price: 1399, enabled: true }
+      { label: 'A3', sizeCm: '29.7 × 42.0 cm', price: 1399, enabled: true },
+      { label: 'Tri-Fold (A4)', sizeCm: '21.0 × 29.7 cm', price: 999, enabled: true }
     ],
+    qtyOptions: [50, 100, 250, 500],
     minQty: 50,
     unit: 'brochures',
     image: '/products/brochure-tri.svg',
@@ -323,8 +318,8 @@ export const SEED_PRODUCTS = [
   { id: 'TL 17', image: '/products/tl-17.webp', name: 'Birthday Photo Frame', cat: 'Table Frames', price: 349, size: '10 × 8 in', sizeCm: '25.4 × 20.3 cm', desc: 'A personalised birthday keepsake.', sizeOptions: [{ label: '6 × 8 in', sizeCm: '15.2 × 20.3 cm', price: 299, enabled: true }, { label: '10 × 8 in', sizeCm: '25.4 × 20.3 cm', price: 349, enabled: true, isDefault: true }, { label: '12 × 15 in', sizeCm: '30.5 × 38.1 cm', price: 499, enabled: true }], supportsCustomSize: true, customizable: true, color: '#f7e4c8', active: true },
 
   // Mugs & Bottles
-  { id: 'MUG-11', image: '/products/mug-11.webp', name: 'Ceramic 11oz Mug', cat: 'Mugs & Bottles', price: 299, size: '11 oz', desc: 'Your photo, name or message on a glossy ceramic mug.', customizable: true, color: '#e8eef7', active: true },
-  { id: 'MUG-MAGIC', image: '/products/mug-magic.webp', name: 'Ceramic Magic Mug', cat: 'Mugs & Bottles', price: 499, size: '11 oz', tag: 'Popular', desc: 'Heat-activated color change mug revealing your photo.', customizable: true, color: '#ddd9ef', active: true },
+  { id: 'MUG-11', image: '/products/mug-11.webp', name: 'Ceramic 11oz Mug', cat: 'Mugs & Bottles', price: 299, size: '11 oz', desc: 'Your photo, name or message on a glossy ceramic mug.', specifications: ['325 ml (11 oz) High-Gloss Ceramic', 'Fade-Proof Sublimation Photo Print', 'Microwave & Dishwasher Friendly', 'Bulk Corporate & Event Orders Available'], customizable: true, color: '#e8eef7', active: true },
+  { id: 'MUG-MAGIC', image: '/products/mug-magic.webp', name: 'Ceramic Magic Mug', cat: 'Mugs & Bottles', price: 499, size: '11 oz', tag: 'Popular', desc: 'Heat-activated color change mug revealing your photo.', specifications: ['325 ml (11 oz) Heat-Activated Ceramic', 'Matte Black Cold -> Reveals Photo When Hot', 'Scratch-Resistant Print Coating', 'Gift Box & Bulk Orders Available'], customizable: true, color: '#ddd9ef', active: true },
   { id: 'BOT-SIP', image: '/products/bot-sip.webp', name: 'Aluminium Sipper Bottle', cat: 'Mugs & Bottles', price: 449, size: '750 ml', desc: 'A custom photo sipper bottle with carabiner hook.', customizable: true, color: '#d8eaf0', active: true },
   { id: 'BOT-SPORT', image: '/products/bot-sport.webp', name: 'Stainless Sports Bottle', cat: 'Mugs & Bottles', price: 299, size: '600 ml', desc: 'Personalised insulated bottle for fitness & everyday use.', customizable: true, color: '#e0e9f7', active: true },
 
@@ -457,11 +452,11 @@ export function getProducts() {
     return SEED_PRODUCTS;
   }
 
-  // Safe migration: remove INV-01 / Invitation Cards from customer catalog without touching historical orders;
-  // merge in newly introduced seed products (ACR-01, ACR-02, SUN-01) and sizeOptions if missing.
+  // Safe migration: remove INV-01 / Invitation Cards & ACR-02 (Magnetic Acrylic) from customer catalog
+  // without touching historical orders; update BIZ-01 / ACR-01 / BRO-01 specs & merge missing seed items.
   let changed = false;
   const filtered = stored.filter(p => {
-    if (p.id === 'INV-01' || p.cat === 'Invitation Cards') {
+    if (p.id === 'INV-01' || p.cat === 'Invitation Cards' || p.id === 'ACR-02') {
       changed = true;
       return false;
     }
@@ -481,12 +476,38 @@ export function getProducts() {
       next.sizeOptions = seedMatch.sizeOptions;
       changed = true;
     }
+    if (!next.qtyOptions && seedMatch.qtyOptions) {
+      next.qtyOptions = seedMatch.qtyOptions;
+      changed = true;
+    }
     if (next.supportsCustomSize === undefined && seedMatch.supportsCustomSize) {
       next.supportsCustomSize = seedMatch.supportsCustomSize;
       changed = true;
     }
     if (next.customizable === undefined && seedMatch.customizable) {
       next.customizable = seedMatch.customizable;
+      changed = true;
+    }
+    // Clean deprecated phrasing from migrated records
+    if (p.id === 'BIZ-01' && (next.desc?.includes('450 GSM') || next.name?.includes('Velvet'))) {
+      next.name = seedMatch.name;
+      next.desc = seedMatch.desc;
+      next.specifications = seedMatch.specifications;
+      next.sizeOptions = seedMatch.sizeOptions;
+      next.qtyOptions = seedMatch.qtyOptions;
+      changed = true;
+    }
+    if (p.id === 'ACR-01' && (next.specifications || []).some(s => s.includes('Diamond-Polished'))) {
+      next.desc = seedMatch.desc;
+      next.specifications = seedMatch.specifications;
+      changed = true;
+    }
+    if (p.id === 'BRO-01' && next.desc?.includes('170-300 GSM')) {
+      next.name = seedMatch.name;
+      next.desc = seedMatch.desc;
+      next.specifications = seedMatch.specifications;
+      next.sizeOptions = seedMatch.sizeOptions;
+      next.qtyOptions = seedMatch.qtyOptions;
       changed = true;
     }
     return next;
@@ -677,18 +698,20 @@ export function deleteAccount(email, actor) {
 export const CATEGORY_CONFIG_SCHEMAS = {
   'Business Cards': {
     materials: [
-      { label: 'Standard 350 GSM', delta: 0 },
-      { label: 'Premium 450 GSM Velvet', delta: 0 },
-      { label: 'Textured Ivory Cotton', delta: 120 }
+      { label: '300 GSM', delta: 0 }
     ],
     printingSides: [
       { label: 'Single Side', delta: 0 },
       { label: 'Double Side', delta: 150 }
     ],
     laminations: [
-      { label: 'Velvet Matte', delta: 0 },
-      { label: 'High Gloss', delta: 50 },
+      { label: 'Matte Lamination', delta: 0 },
+      { label: 'Glossy Lamination', delta: 50 },
       { label: 'None', delta: 0 }
+    ],
+    premiumFinishings: [
+      { label: 'None', delta: 0 },
+      { label: 'Raised Metallic Foil', delta: 220 }
     ],
     corners: [
       { label: 'Straight Corners', delta: 0 },
@@ -697,17 +720,18 @@ export const CATEGORY_CONFIG_SCHEMAS = {
   },
   'Brochures & Flyers': {
     materials: [
-      { label: '170 GSM Art Paper', delta: 0 },
-      { label: '250 GSM Art Card', delta: 200 },
-      { label: '300 GSM Luxury Silk', delta: 350 }
+      { label: 'Art Paper', delta: 0 },
+      { label: 'Silk', delta: 120 },
+      { label: '130 GSM', delta: 60 },
+      { label: '90 GSM', delta: -40 }
     ],
     printingSides: [
       { label: 'Double Side (CMYK)', delta: 0 },
       { label: 'Single Side', delta: -100 }
     ],
     laminations: [
-      { label: 'Glossy', delta: 0 },
-      { label: 'Matte', delta: 80 },
+      { label: 'Glossy Lamination', delta: 0 },
+      { label: 'Matte Lamination', delta: 80 },
       { label: 'None', delta: 0 }
     ],
     folds: [
@@ -723,39 +747,55 @@ export const CATEGORY_CONFIG_SCHEMAS = {
       { label: 'Eco-Solvent Vinyl', delta: 180 }
     ],
     laminations: [
-      { label: 'UV Matte Finish', delta: 0 },
-      { label: 'Gloss Finish', delta: 60 }
+      { label: 'Matte Lamination', delta: 0 },
+      { label: 'Glossy Lamination', delta: 60 }
     ]
   },
   'Posters & Large Format': {
     materials: [
-      { label: '300 GSM Satin Photo Paper', delta: 0 },
-      { label: 'Canvas Matte Archival', delta: 180 }
+      { label: 'Art Paper', delta: 0 },
+      { label: 'Silk', delta: 90 },
+      { label: '130 GSM', delta: 40 },
+      { label: '90 GSM', delta: -30 }
     ],
     laminations: [
       { label: 'None', delta: 0 },
-      { label: 'Matte Protective Coat', delta: 60 },
-      { label: 'Gloss Protective Coat', delta: 60 }
+      { label: 'Matte Lamination', delta: 60 },
+      { label: 'Glossy Lamination', delta: 60 }
+    ]
+  },
+  'Corporate Stationery': {
+    materials: [
+      { label: '90 GSM', delta: 0 },
+      { label: '130 GSM', delta: 80 },
+      { label: 'Art Paper', delta: 110 },
+      { label: 'Silk', delta: 140 }
+    ],
+    laminations: [
+      { label: 'None', delta: 0 },
+      { label: 'Matte Lamination', delta: 60 },
+      { label: 'Glossy Lamination', delta: 60 }
     ]
   },
   'Wall Frames': {
     materials: [
       { label: 'Engineered MDF Classic', delta: 0 },
-      { label: 'Premium Walnut Finish MDF', delta: 120 }
+      { label: 'Walnut Finish MDF', delta: 120 }
     ],
     laminations: [
-      { label: 'Satin Matte Print', delta: 0 },
-      { label: 'Sparkle Gloss Print', delta: 60 }
+      { label: 'Matte Lamination', delta: 0 },
+      { label: 'Glossy Lamination', delta: 60 }
     ]
   },
   'Acrylic Frames': {
-    materials: [
-      { label: '8mm Cast Acrylic', delta: 0 },
-      { label: '12mm Ultra-Thick Acrylic', delta: 220 }
+    thicknesses: [
+      { label: '5 mm', delta: 0 },
+      { label: '8 mm', delta: 200 }
     ],
     laminations: [
-      { label: 'Direct HD UV Print', delta: 0 },
-      { label: 'Diamond-Bevel Polish + UV', delta: 90 }
+      { label: 'Sparkle Lamination', delta: 0 },
+      { label: 'Matte Lamination', delta: 40 },
+      { label: 'Glossy Lamination', delta: 40 }
     ]
   },
   'Sunboard Cutouts': {
@@ -764,8 +804,8 @@ export const CATEGORY_CONFIG_SCHEMAS = {
       { label: '8mm Heavy Display Board', delta: 150 }
     ],
     laminations: [
-      { label: 'Matte Scratch-Proof', delta: 0 },
-      { label: 'Gloss Vinyl', delta: 40 }
+      { label: 'Matte Lamination', delta: 0 },
+      { label: 'Glossy Lamination', delta: 40 }
     ]
   }
 };
@@ -816,8 +856,10 @@ export function resolveAuthoritativeItemPrice(item, productsList = getProducts()
     if (match) configAddon += Number(match.delta || 0);
   };
   checkOpt('materials', cfg.material);
+  checkOpt('thicknesses', cfg.thickness);
   checkOpt('printingSides', cfg.printingSides);
   checkOpt('laminations', cfg.lamination);
+  checkOpt('premiumFinishings', cfg.premiumFinishing);
   checkOpt('corners', cfg.corners);
   checkOpt('folds', cfg.folds);
 

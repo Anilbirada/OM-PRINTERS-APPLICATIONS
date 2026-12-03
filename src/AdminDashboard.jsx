@@ -49,7 +49,10 @@ export default function AdminDashboard({ go, onSignOut, actor, onDataSync }) {
 
   // Modals & Active Edit states
   const [orderModal, setOrderModal] = useState(null);
+  const [invoiceModal, setInvoiceModal] = useState(null);
   const [productModal, setProductModal] = useState(null);
+  const [productImageDraft, setProductImageDraft] = useState('');
+  const [productGalleryDraft, setProductGalleryDraft] = useState([]);
   const [sizeModalProduct, setSizeModalProduct] = useState(null);
   const [customerModal, setCustomerModal] = useState(null);
   const [paymentModal, setPaymentModal] = useState(null);
@@ -204,7 +207,10 @@ export default function AdminDashboard({ go, onSignOut, actor, onDataSync }) {
     const existing = productModal?.item;
     const payload = {
       ...(existing || {}),
-      id, name, cat, price, size, sizeCm, tag, desc, image, specifications,
+      id, name, cat, price, size, sizeCm, tag, desc,
+      image: productImageDraft || image,
+      gallery: productGalleryDraft,
+      specifications,
       supportsCustomSize, customizable, active: existing ? existing.active !== false : true
     };
 
@@ -963,7 +969,14 @@ export default function AdminDashboard({ go, onSignOut, actor, onDataSync }) {
                 </select>
               </div>
 
-              <button className="btn btn-primary" onClick={() => setProductModal({ isEdit: false, item: null })}>
+              <button
+                className="btn btn-primary"
+                onClick={() => {
+                  setProductImageDraft('/products/wl-01.webp');
+                  setProductGalleryDraft([]);
+                  setProductModal({ isEdit: false, item: null });
+                }}
+              >
                 <Plus size={16} /> Add Product
               </button>
             </div>
@@ -1022,7 +1035,15 @@ export default function AdminDashboard({ go, onSignOut, actor, onDataSync }) {
                       </td>
                       <td>
                         <div style={{ display: 'flex', gap: '6px' }}>
-                          <button className="btn btn-sm btn-outline" onClick={() => setProductModal({ isEdit: true, item: p })} title="Edit Product">
+                          <button
+                            className="btn btn-sm btn-outline"
+                            onClick={() => {
+                              setProductImageDraft(p.image || '');
+                              setProductGalleryDraft(Array.isArray(p.gallery) && p.gallery.length ? p.gallery : (p.image ? [p.image] : []));
+                              setProductModal({ isEdit: true, item: p });
+                            }}
+                            title="Edit Product"
+                          >
                             <Edit3 size={14} />
                           </button>
                           <button className="btn btn-sm btn-outline" style={{ color: '#ef4444' }} onClick={() => handleDeleteProduct(p.id)} title="Delete Product">
@@ -1413,9 +1434,31 @@ export default function AdminDashboard({ go, onSignOut, actor, onDataSync }) {
                         Custom Size Request: {item.customDimensions}
                       </span>
                     )}
+                    {item.selectedConfig && (
+                      <div style={{ fontSize: '12px', color: '#475569', marginTop: '4px' }}>
+                        {[
+                          item.orientation,
+                          item.selectedConfig.thickness && `Thickness: ${item.selectedConfig.thickness}`,
+                          item.selectedConfig.material && `Material: ${item.selectedConfig.material}`,
+                          item.selectedConfig.printingSides,
+                          item.selectedConfig.lamination && item.selectedConfig.lamination !== 'None' && item.selectedConfig.lamination,
+                          item.selectedConfig.premiumFinishing && item.selectedConfig.premiumFinishing !== 'None' && `Premium: ${item.selectedConfig.premiumFinishing}`,
+                          item.selectedConfig.corners,
+                          item.selectedConfig.folds
+                        ].filter(Boolean).join(' · ')}
+                      </div>
+                    )}
                     {item.personalName && <p style={{ fontSize: '13px', color: '#4338ca', marginTop: '6px' }}>Inscription: <b>"{item.personalName}"</b></p>}
                     {item.message && <p style={{ fontSize: '13px', color: '#475569' }}>Notes: {item.message}</p>}
                     {item.photos?.length > 0 && <SavedPhotos item={item} requester={actor} />}
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline"
+                      style={{ marginTop: '8px' }}
+                      onClick={() => setInvoiceModal({ order: orderModal, item })}
+                    >
+                      <FileText size={13} /> Product-Wise Invoice
+                    </button>
                   </div>
                   <b style={{ fontSize: '16px' }}>{money(item.price * item.qty)}</b>
                 </div>
@@ -1427,7 +1470,14 @@ export default function AdminDashboard({ go, onSignOut, actor, onDataSync }) {
                 <span style={{ fontSize: '14px', color: '#64748b' }}>Total Order Value:</span>
                 <b style={{ fontSize: '22px', marginLeft: '8px', color: '#0f172a' }}>{money(orderModal.total)}</b>
               </div>
-              <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+              <div style={{ display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-primary"
+                  onClick={() => setInvoiceModal({ order: orderModal, item: null })}
+                >
+                  <FileText size={14} /> Full Order Invoice
+                </button>
                 <select
                   className="premium-select"
                   value={orderModal.status}
@@ -1688,8 +1738,53 @@ export default function AdminDashboard({ go, onSignOut, actor, onDataSync }) {
                   <input
                     className="form-control"
                     name="image"
-                    defaultValue={productModal.item?.image || '/products/wl-01.webp'}
+                    value={productImageDraft || productModal.item?.image || '/products/wl-01.webp'}
+                    onChange={e => setProductImageDraft(e.target.value)}
                   />
+                </div>
+              </div>
+
+              {/* Super Admin Product Image Upload, Replacement & Gallery Manager */}
+              <div style={{ padding: '12px', background: '#f8fafc', border: '1.5px solid #cbd5e1', borderRadius: '10px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexWrap: 'wrap', gap: '8px' }}>
+                  <b style={{ fontSize: '13.5px', color: '#0f172a' }}>Product Image &amp; Gallery Manager</b>
+                  <label className="btn btn-sm btn-outline" style={{ cursor: 'pointer' }}>
+                    <Upload size={13} /> Upload / Replace Image
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/svg+xml"
+                      style={{ display: 'none' }}
+                      onChange={e => {
+                        const file = e.target.files?.[0];
+                        e.target.value = '';
+                        if (!file) return;
+                        if (!file.type.startsWith('image/')) return showError('Please select a valid image file (JPG, PNG, WEBP, SVG).');
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          const dataUrl = String(reader.result || '');
+                          if (!productImageDraft) setProductImageDraft(dataUrl);
+                          setProductGalleryDraft(prev => [...prev, dataUrl]);
+                          showToast('Image uploaded to product gallery.');
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                  </label>
+                </div>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  {(productGalleryDraft.length > 0 ? productGalleryDraft : (productModal.item?.gallery || [productModal.item?.image]).filter(Boolean)).map((imgUrl, idx) => (
+                    <div key={idx} style={{ position: 'relative', width: '64px', height: '64px', borderRadius: '8px', overflow: 'hidden', border: (productImageDraft || productModal.item?.image) === imgUrl ? '2px solid #4f46e5' : '1px solid #cbd5e1', background: '#ffffff' }}>
+                      <img src={imgUrl} alt={`Gallery ${idx + 1}`} style={{ width: '100%', height: '100%', objectFit: 'contain', cursor: 'pointer' }} onClick={() => setProductImageDraft(imgUrl)} title="Click to set as primary image" />
+                      <button
+                        type="button"
+                        onClick={() => setProductGalleryDraft(prev => prev.filter((_, i) => i !== idx))}
+                        style={{ position: 'absolute', top: '2px', right: '2px', background: '#dc2626', color: '#fff', width: '16px', height: '16px', borderRadius: '50%', fontSize: '11px', lineHeight: '16px' }}
+                        title="Remove image"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
                 </div>
               </div>
 
@@ -1836,6 +1931,119 @@ export default function AdminDashboard({ go, onSignOut, actor, onDataSync }) {
                 <button type="submit" className="btn btn-primary">Save Payment</button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================= MODAL: FULL ORDER OR PRODUCT-WISE INVOICE ================= */}
+      {invoiceModal && (
+        <div className="modal-overlay" onClick={() => setInvoiceModal(null)}>
+          <div className="modal-content wide" style={{ maxWidth: '780px' }} onClick={e => e.stopPropagation()}>
+            <button className="modal-close-btn" onClick={() => setInvoiceModal(null)}><X size={18} /></button>
+            {(() => {
+              const ord = invoiceModal.order;
+              const singleItem = invoiceModal.item;
+              const lineItems = singleItem ? [singleItem] : (ord.items || []);
+              const gstRate = Number(ord.pricingSnapshot?.gstRate ?? settings.gstRate ?? 18);
+              const invTotal = singleItem ? Number(singleItem.price) * Number(singleItem.qty) : Number(ord.total || 0);
+              const taxable = Number((invTotal / (1 + gstRate / 100)).toFixed(2));
+              const gstAmt = Number((invTotal - taxable).toFixed(2));
+
+              return (
+                <div style={{ display: 'grid', gap: '16px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #0f172a', paddingBottom: '14px', paddingRight: '36px' }}>
+                    <div>
+                      <b style={{ fontSize: '20px', color: '#0f172a' }}>{settings.storeName || 'OM PRINTS'}</b>
+                      <div style={{ fontSize: '12.5px', color: '#475569', maxWidth: '340px' }}>{settings.address}</div>
+                      {settings.gstin && <div style={{ fontSize: '12.5px', fontWeight: '700' }}>GSTIN: {settings.gstin}</div>}
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <span className="section-tag">{singleItem ? 'PRODUCT-WISE INVOICE' : 'TAX INVOICE'}</span>
+                      <div style={{ fontSize: '15px', fontWeight: '800', marginTop: '4px' }}>
+                        {ord.invoiceNumber || `INV-${ord.id}`}{singleItem ? `-${singleItem.id}` : ''}
+                      </div>
+                      <div style={{ fontSize: '12.5px', color: '#64748b' }}>Date: {new Date(ord.date).toLocaleDateString('en-IN')}</div>
+                      <div style={{ fontSize: '12.5px', color: '#64748b' }}>Order ID: {ord.id}</div>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '14px', background: '#f8fafc', padding: '12px', borderRadius: '10px', fontSize: '13px' }}>
+                    <div>
+                      <b>Billed To:</b>
+                      <div>{ord.customer}</div>
+                      <div>{ord.email} · {ord.phone}</div>
+                      {ord.gstin && <div><b>Customer GSTIN:</b> {ord.gstin}</div>}
+                    </div>
+                    <div>
+                      <b>Shipping Address:</b>
+                      <div>{ord.address}</div>
+                      <div>{ord.city} — {ord.pin || '560100'}</div>
+                      <div>Payment: <b>{ord.paymentStatus || ord.method}</b></div>
+                    </div>
+                  </div>
+
+                  <table className="admin-table">
+                    <thead>
+                      <tr>
+                        <th>Product &amp; Specifications</th>
+                        <th>Qty</th>
+                        <th>Unit Price</th>
+                        <th>Amount</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {lineItems.map((it, i) => (
+                        <tr key={it.uid || i}>
+                          <td>
+                            <b>{it.name}</b> ({it.id})
+                            <div style={{ fontSize: '12px', color: '#3730a3' }}>
+                              Size: {formatDimensionsDisplay(it.selectedSize || it.size, it.selectedSizeCm || it.sizeCm)}
+                            </div>
+                            {it.selectedConfig && (
+                              <div style={{ fontSize: '11.5px', color: '#475569' }}>
+                                {[
+                                  it.orientation,
+                                  it.selectedConfig.thickness && `Thickness: ${it.selectedConfig.thickness}`,
+                                  it.selectedConfig.material && `Material: ${it.selectedConfig.material}`,
+                                  it.selectedConfig.printingSides,
+                                  it.selectedConfig.lamination && it.selectedConfig.lamination !== 'None' && it.selectedConfig.lamination,
+                                  it.selectedConfig.premiumFinishing && it.selectedConfig.premiumFinishing !== 'None' && `Premium: ${it.selectedConfig.premiumFinishing}`
+                                ].filter(Boolean).join(' · ')}
+                              </div>
+                            )}
+                            {it.personalName && <div style={{ fontSize: '11.5px', color: '#4338ca' }}>Inscription: "{it.personalName}"</div>}
+                          </td>
+                          <td>{it.qty}</td>
+                          <td>{money(it.price)}</td>
+                          <td><b>{money(it.price * it.qty)}</b></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', borderTop: '1.5px solid #e2e8f0', paddingTop: '14px', flexWrap: 'wrap', gap: '12px' }}>
+                    <div style={{ fontSize: '12.5px', color: '#475569' }}>
+                      <div>Taxable Value: <b>{money(taxable)}</b></div>
+                      <div>GST ({gstRate}%): <b>{money(gstAmt)}</b></div>
+                      {!singleItem && ord.pricingSnapshot?.couponDiscount > 0 && (
+                        <div>Coupon Discount ({ord.pricingSnapshot.couponCode}): <b>-{money(ord.pricingSnapshot.couponDiscount)}</b></div>
+                      )}
+                    </div>
+                    <div style={{ textAlign: 'right' }}>
+                      <div style={{ fontSize: '13px', color: '#64748b' }}>Final Payable Amount</div>
+                      <b style={{ fontSize: '24px', color: '#0f172a' }}>{money(invTotal)}</b>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+                    <button type="button" className="btn btn-outline" onClick={() => setInvoiceModal(null)}>Close</button>
+                    <button type="button" className="btn btn-primary" onClick={() => window.print()}>
+                      <Download size={15} /> Print / Download PDF
+                    </button>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         </div>
       )}

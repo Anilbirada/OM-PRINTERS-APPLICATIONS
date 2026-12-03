@@ -1,14 +1,14 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
-  Upload, Plus, Minus, ArrowRight, Eye, X, Ruler, MessageCircle,
-  CheckCircle2, AlertCircle, Maximize2, Download, Sparkles
+  Upload, Plus, Minus, ArrowRight, X, Ruler, MessageCircle,
+  AlertCircle, Maximize2, Download, Sparkles, RotateCw, RefreshCw,
+  ZoomIn, ZoomOut, Move
 } from 'lucide-react';
 import { processUploadFile, downloadOriginalMedia, evaluateDesignQuality } from './mediaStore.js';
 import {
   formatDimensionsDisplay, convertInchesToCm,
   getProductConfigOptions, resolveAuthoritativeItemPrice
 } from './db.js';
-import DesignStudioModal from './DesignStudioModal.jsx';
 
 // Coordinates correspond to the visible photo openings in the catalogue images.
 const layouts = {
@@ -33,22 +33,21 @@ const layouts = {
   'TL 17': [[17.5, 3, 30, 13.6], [17.5, 17, 11, 12], [36.6, 17, 10.5, 7], [30.5, 25, 15, 20, 'diagonal'], [17.5, 47.8, 30, 15]],
   'LED-01': [[18, 0, 61, 81]],
   'ACR-01': [[28, 19, 44, 62, 'rounded']],
-  'ACR-02': [[28, 24, 42, 52, 'rounded']],
   'SUN-01': [[34, 16, 32, 62, 'rounded']],
   'CL 01': [[38.5, 26.4, 28.2, 40.3, 'circle']],
   'CL 02': [[39, 18, 28, 39.5, 'circle']],
-  'CL 04': [[45.3, 30.2, 14.2, 23, 'circle'], [44, 1, 17, 22, 'diamond'], [36.8, 18, 10.7, 16, 'circle'], [57.4, 18, 10.7, 16, 'circle'], [23.8, 30, 15.2, 22, 'diamond'], [65, 30, 15.2, 22, 'diamond'], [36.8, 48.5, 10.7, 16, 'circle'], [57.4, 48.5, 10.7, 16, 'circle'], [44, 60, 17, 22, 'diamond']],
+  'CL 04': [[45.3, 30.2, 14.2, 23, 'circle'], [44, 1, 17, 22, 'diamond'], [36.8, 18, 10.7, 16, 'circle'], [57.4, 18, 10.7, 16, 'circle'], [23.8, 30, 15.2, 22, 'diamond'], [65, 30, 15.2, 22, 'diamond'], [36.8, 48.5, 10.7, 16, 'circle'], [57.4, 48.5, 10.7, 16, 'circle'], [44, 60, 17, 22, 'diamond']]
 };
 
 const prints = {
   'MUG-MAGIC': [63, 18, 21, 33],
   'BOT-SIP': [37.2, 19, 29, 65, 'tilt'],
-  'BOT-SPORT': [46.3, 19, 14, 46],
+  'BOT-SPORT': [46.3, 19, 14, 46]
 };
 
 const keychains = {
   'KEY-MDF': { crop: 'keychain-mdf', slot: [25.9, 51.8, 49.2, 35.4] },
-  'KEY-METAL': { crop: 'keychain-metal', slot: [29.4, 51.7, 50, 34] },
+  'KEY-METAL': { crop: 'keychain-metal', slot: [29.4, 51.7, 50, 34] }
 };
 
 const catalogueWarnings = {
@@ -58,12 +57,27 @@ const catalogueWarnings = {
   'TL 17': 'The catalogue image is cropped; the preview covers only some visible photo areas.',
   'MUG-MAGIC': 'The photo is shown on the revealed side of the magic mug.',
   'KEY-MDF': 'Illustrative example from a catalogue photograph; actual shape and print will be confirmed by the store.',
-  'KEY-METAL': 'Illustrative example from a catalogue photograph; confirm actual shape with the store.',
+  'KEY-METAL': 'Illustrative example from a catalogue photograph; confirm actual shape with the store.'
 };
 
 const MAX_PHOTOS = 12;
 const heart = 'polygon(50% 100%, 8% 60%, 2% 40%, 3% 22%, 12% 9%, 25% 5%, 38% 8%, 50% 20%, 62% 8%, 75% 5%, 88% 9%, 97% 22%, 98% 40%, 92% 60%)';
 const money = n => '₹' + Number(n || 0).toLocaleString('en-IN');
+
+function getPhotoStyle(photo) {
+  if (!photo) return {};
+  const zoom = Number(photo.zoom ?? 1);
+  const panX = Number(photo.panX ?? 0);
+  const panY = Number(photo.panY ?? 0);
+  const rotate = Number(photo.rotate ?? 0);
+  return {
+    width: '100%',
+    height: '100%',
+    objectFit: photo.fitMode || 'cover',
+    transform: `translate(${panX}%, ${panY}%) scale(${zoom}) rotate(${rotate}deg)`,
+    transition: 'transform 0.12s ease-out'
+  };
+}
 
 export function Preview({ product, photos }) {
   if (product.id === 'MUG-11') {
@@ -71,8 +85,8 @@ export function Preview({ product, photos }) {
       <div className="frame-preview">
         <img className="frame-reference" src={product.image} alt={`${product.name} mug preview`} />
         {photos[0] && (
-          <div className="mug-print">
-            <img src={photos[0].previewData || photos[0].data} alt="Photo on mug" />
+          <div className="mug-print" style={{ overflow: 'hidden' }}>
+            <img src={photos[0].previewData || photos[0].data} alt="Photo on mug" style={getPhotoStyle(photos[0])} />
           </div>
         )}
       </div>
@@ -91,10 +105,11 @@ export function Preview({ product, photos }) {
               top: `${y}%`,
               width: `${width}%`,
               height: `${height}%`,
+              overflow: 'hidden',
               transform: shape === 'tilt' ? 'rotate(35deg)' : undefined
             }}
           >
-            <img src={photos[0].previewData || photos[0].data} alt="Photo on product" />
+            <img src={photos[0].previewData || photos[0].data} alt="Photo on product" style={getPhotoStyle(photos[0])} />
           </div>
         )}
       </div>
@@ -108,9 +123,9 @@ export function Preview({ product, photos }) {
         {photos[0] && (
           <div
             className="keychain-print"
-            style={{ left: `${x}%`, top: `${y}%`, width: `${width}%`, height: `${height}%` }}
+            style={{ left: `${x}%`, top: `${y}%`, width: `${width}%`, height: `${height}%`, overflow: 'hidden' }}
           >
-            <img src={photos[0].previewData || photos[0].data} alt="Photo on keychain" />
+            <img src={photos[0].previewData || photos[0].data} alt="Photo on keychain" style={getPhotoStyle(photos[0])} />
           </div>
         )}
       </div>
@@ -123,7 +138,11 @@ export function Preview({ product, photos }) {
         <img className="photo-reference" src={product.image} alt={`${product.name} catalogue reference`} />
         <div className="concept-grid">
           {photos.length ? (
-            photos.map((photo, index) => <img key={index} src={photo.previewData || photo.data} alt={`Photo ${index + 1}`} />)
+            photos.map((photo, index) => (
+              <div key={index} style={{ overflow: 'hidden', borderRadius: '6px', aspectRatio: '4/3' }}>
+                <img src={photo.previewData || photo.data} alt={`Photo ${index + 1}`} style={getPhotoStyle(photo)} />
+              </div>
+            ))
           ) : (
             <div className="concept-empty">Your uploaded artwork / photos will appear here</div>
           )}
@@ -163,7 +182,7 @@ export function Preview({ product, photos }) {
           }}
         >
           {photos[index] ? (
-            <img src={photos[index].previewData || photos[index].data} alt={`Photo ${index + 1} in frame`} />
+            <img src={photos[index].previewData || photos[index].data} alt={`Photo ${index + 1} in frame`} style={getPhotoStyle(photos[index])} />
           ) : (
             <span>{index + 1}</span>
           )}
@@ -201,8 +220,6 @@ export function PhotoCustomizer({
   product,
   onAdd,
   onDone,
-  sharedPhoto,
-  onSharedPhotoChange,
   ownerEmail = 'guest',
   whatsappNumber = '919686999333',
   initialState = null,
@@ -216,9 +233,9 @@ export function PhotoCustomizer({
     enabledSizes[0] ||
     null;
 
-  const [photos, setPhotos] = useState(() =>
-    initialState?.photos ? initialState.photos : sharedPhoto ? [sharedPhoto] : []
-  );
+  // Strict per-product image isolation: never read from any shared cross-product state!
+  const [photos, setPhotos] = useState(() => (initialState?.photos ? [...initialState.photos] : []));
+  const [activeSlotIdx, setActiveSlotIdx] = useState(0);
   const [selectedSize, setSelectedSize] = useState(
     initialState?.selectedSize || defaultSizeOpt?.label || product.size || 'Standard'
   );
@@ -226,13 +243,19 @@ export function PhotoCustomizer({
   const configSchema = getProductConfigOptions(product);
   const [selectedConfig, setSelectedConfig] = useState(() => ({
     material: initialState?.selectedConfig?.material || configSchema.materials?.[0]?.label || '',
+    thickness: initialState?.selectedConfig?.thickness || configSchema.thicknesses?.[0]?.label || '',
     printingSides: initialState?.selectedConfig?.printingSides || configSchema.printingSides?.[0]?.label || '',
     lamination: initialState?.selectedConfig?.lamination || configSchema.laminations?.[0]?.label || '',
+    premiumFinishing: initialState?.selectedConfig?.premiumFinishing || 'None',
     corners: initialState?.selectedConfig?.corners || configSchema.corners?.[0]?.label || '',
     folds: initialState?.selectedConfig?.folds || configSchema.folds?.[0]?.label || ''
   }));
-  const [studioOpen, setStudioOpen] = useState(false);
-  const [isDragging, setIsDragging] = useState(false);
+  const [showPremiumSection, setShowPremiumSection] = useState(
+    Boolean(initialState?.selectedConfig?.premiumFinishing && initialState.selectedConfig.premiumFinishing !== 'None')
+  );
+  const [editorModalOpen, setEditorModalOpen] = useState(false);
+  const [sampleModalOpen, setSampleModalOpen] = useState(false);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [isCustomSizeRequest, setIsCustomSizeRequest] = useState(Boolean(initialState?.isCustomSizeRequest));
   const [customWidth, setCustomWidth] = useState(initialState?.customWidth || '');
   const [customHeight, setCustomHeight] = useState(initialState?.customHeight || '');
@@ -243,15 +266,33 @@ export function PhotoCustomizer({
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState({ pct: 0, text: '' });
-  const [sampleModalOpen, setSampleModalOpen] = useState(false);
   const inputRef = useRef(null);
+  const replaceRef = useRef(null);
+  const dragOriginRef = useRef(null);
+
+  // Reset state independently whenever switching products
+  useEffect(() => {
+    setPhotos(initialState?.photos ? [...initialState.photos] : []);
+    setActiveSlotIdx(0);
+  }, [product.id]);
+
+  // Adapt orientation automatically when user chooses a different size dimension
+  useEffect(() => {
+    const match = String(selectedSize || '').match(/(\d+(?:\.\d+)?)\s*[×xX]\s*(\d+(?:\.\d+)?)/);
+    if (match) {
+      const w = parseFloat(match[1]);
+      const h = parseFloat(match[2]);
+      if (Math.abs(w - h) < 0.01) setOrientation('Square');
+      else if (w > h) setOrientation('Landscape');
+      else setOrientation('Portrait');
+    }
+  }, [selectedSize]);
 
   const limit =
     product.id === 'MUG-11' || prints[product.id] || keychains[product.id]
       ? 1
       : layouts[product.id]?.length || MAX_PHOTOS;
 
-  // Resolve current active size metadata & dynamic unit price including config add-ons
   const activeSizeObj = enabledSizes.find(s => s.label === selectedSize);
   const resolvedPricing = resolveAuthoritativeItemPrice({
     ...product,
@@ -270,16 +311,17 @@ export function PhotoCustomizer({
       : 'Custom Size (Enter width & height)'
     : formatDimensionsDisplay(selectedSize, activeSizeObj?.sizeCm || product.sizeCm);
 
-  const updatePhotos = next => {
-    setPhotos(next);
-    if (onSharedPhotoChange) onSharedPhotoChange(next[0] || null);
+  const activePhoto = photos[activeSlotIdx] || photos[0] || null;
+
+  const updatePhotoAt = (idx, patch) => {
+    setPhotos(prev => prev.map((ph, i) => (i === idx ? { ...ph, ...patch } : ph)));
   };
 
-  const upload = async event => {
-    const files = Array.from(event.target.files);
-    event.target.value = '';
+  const upload = async (event, replaceIdx = null) => {
+    const files = Array.from(event.target.files || []);
+    if (event.target) event.target.value = '';
     if (!files.length) return;
-    if (photos.length + files.length > limit) {
+    if (replaceIdx === null && photos.length + files.length > limit) {
       setError(`This layout accepts up to ${limit} photo${limit === 1 ? '' : 's'}. Remove a photo or choose fewer files.`);
       return;
     }
@@ -295,9 +337,14 @@ export function PhotoCustomizer({
           const overall = Math.round(((idx + filePct / 100) / files.length) * 100);
           setProgress({ pct: overall, text: `${file.name}: ${stage}` });
         });
-        prepared.push(processed);
+        prepared.push({ ...processed, zoom: 1, panX: 0, panY: 0, rotate: 0, fitMode: 'cover' });
       }
-      updatePhotos([...photos, ...prepared]);
+      if (replaceIdx !== null && prepared[0]) {
+        setPhotos(prev => prev.map((p, i) => (i === replaceIdx ? prepared[0] : p)));
+      } else {
+        setPhotos(prev => [...prev, ...prepared]);
+        setActiveSlotIdx(photos.length);
+      }
     } catch (err) {
       setError(err.message);
     } finally {
@@ -310,7 +357,7 @@ export function PhotoCustomizer({
     const next = [...photos];
     const target = index + direction;
     [next[index], next[target]] = [next[target], next[index]];
-    updatePhotos(next);
+    setPhotos(next);
   };
 
   const handleConfirmAdd = () => {
@@ -352,30 +399,146 @@ export function PhotoCustomizer({
   };
 
   const whatsappCustomHref = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
-    `Hello OM PRINTS! I would like to request a custom MDF/Frame size for ${product.name} (${product.id}). Requested dimensions: ${
-      customWidth && customHeight ? `${customWidth} × ${customHeight} ${customUnit}` : 'Custom dimensions'
-    }. Please confirm availability & price.`
+    `Hello OM PRINTS! I need customization support for ${product.name} (${product.id}). ${
+      customWidth && customHeight ? `Custom Dimensions: ${customWidth} × ${customHeight} ${customUnit}. ` : ''
+    }Please confirm availability & pricing.`
   )}`;
+
+  const whatsappMugBulkHref = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(
+    `Hello OM PRINTS! I would like to inquire about a Bulk Order for ${product.name} (${product.id}). Quantity: ${qty}+ mugs.`
+  )}`;
+
+  const editorAspect =
+    orientation === 'Portrait' ? '3 / 4' : orientation === 'Square' ? '1 / 1' : '4 / 3';
 
   return (
     <div className="photo-customizer">
-      {/* Left: Live Frame Preview + Sample Button */}
+      {/* Left: Live Frame Preview + Interactive Pan/Zoom/Rotate Editor */}
       <section className="photo-preview-panel">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', gap: '8px', flexWrap: 'wrap' }}>
           <h3 style={{ fontSize: '16px', fontWeight: '800', color: '#0f172a', margin: 0 }}>
             Live Frame Preview
           </h3>
-          <button
-            type="button"
-            className="btn btn-sm btn-outline"
-            onClick={() => setSampleModalOpen(true)}
-            title="Inspect full frame sample with dimensions"
-          >
-            <Maximize2 size={14} /> View Frame Sample
-          </button>
+          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+            {activePhoto && (
+              <button
+                type="button"
+                className="btn btn-sm btn-outline"
+                onClick={() => setEditorModalOpen(true)}
+                title="Open full-screen drag, zoom & rotate editor"
+              >
+                <Maximize2 size={14} /> Full-Screen Editor
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-sm btn-outline"
+              onClick={() => setSampleModalOpen(true)}
+              title="Inspect full frame sample with dimensions"
+            >
+              View Sample
+            </button>
+          </div>
         </div>
 
         <Preview product={product} photos={photos} />
+
+        {/* Interactive Image Controls (Zoom, Drag-Pan, Rotate, Auto-Fit, Reset, Replace) */}
+        {activePhoto && (
+          <div style={{ marginTop: '12px', padding: '12px', background: '#ffffff', border: '1.5px solid #e2e8f0', borderRadius: '12px', display: 'grid', gap: '10px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
+              <b style={{ fontSize: '13px', color: '#0f172a', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                <Move size={14} color="#4f46e5" /> Adjust Photo (Slot #{activeSlotIdx + 1})
+              </b>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline"
+                  onClick={() => updatePhotoAt(activeSlotIdx, { rotate: ((activePhoto.rotate || 0) + 90) % 360 })}
+                  title="Rotate 90 degrees"
+                >
+                  <RotateCw size={13} /> Rotate
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline"
+                  onClick={() => updatePhotoAt(activeSlotIdx, { fitMode: activePhoto.fitMode === 'contain' ? 'cover' : 'contain' })}
+                >
+                  {activePhoto.fitMode === 'contain' ? 'Auto-Fill' : 'Fit Whole Photo'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline"
+                  onClick={() => updatePhotoAt(activeSlotIdx, { zoom: 1, panX: 0, panY: 0, rotate: 0, fitMode: 'cover' })}
+                >
+                  <RefreshCw size={13} /> Reset
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline"
+                  onClick={() => replaceRef.current?.click()}
+                >
+                  Replace
+                </button>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <ZoomOut size={15} color="#475569" />
+              <input
+                type="range"
+                min="0.6"
+                max="2.5"
+                step="0.05"
+                value={activePhoto.zoom ?? 1}
+                onChange={e => updatePhotoAt(activeSlotIdx, { zoom: parseFloat(e.target.value) })}
+                style={{ flex: 1, accentColor: '#4f46e5' }}
+                aria-label="Zoom image"
+              />
+              <ZoomIn size={15} color="#475569" />
+              <span style={{ fontSize: '12px', fontWeight: '700', minWidth: '42px', textAlign: 'right' }}>
+                {Math.round((activePhoto.zoom ?? 1) * 100)}%
+              </span>
+            </div>
+
+            {/* Direct Drag-to-Reposition Touch/Mouse Pad */}
+            <div
+              onPointerDown={e => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                dragOriginRef.current = { x: e.clientX, y: e.clientY, panX: activePhoto.panX || 0, panY: activePhoto.panY || 0 };
+              }}
+              onPointerMove={e => {
+                if (!dragOriginRef.current) return;
+                const dx = ((e.clientX - dragOriginRef.current.x) / 140) * 35;
+                const dy = ((e.clientY - dragOriginRef.current.y) / 140) * 35;
+                updatePhotoAt(activeSlotIdx, {
+                  panX: Math.max(-45, Math.min(45, Math.round(dragOriginRef.current.panX + dx))),
+                  panY: Math.max(-45, Math.min(45, Math.round(dragOriginRef.current.panY + dy)))
+                });
+              }}
+              onPointerUp={() => { dragOriginRef.current = null; }}
+              style={{
+                aspectRatio: editorAspect,
+                maxHeight: '160px',
+                margin: '0 auto',
+                width: '100%',
+                maxWidth: '240px',
+                overflow: 'hidden',
+                borderRadius: '10px',
+                border: '1.5px dashed #a5b4fc',
+                cursor: 'grab',
+                position: 'relative',
+                touchAction: 'none',
+                background: '#f8fafc'
+              }}
+            >
+              <img src={activePhoto.previewData || activePhoto.data} alt="Drag to position" style={getPhotoStyle(activePhoto)} />
+              <span style={{ position: 'absolute', bottom: '6px', left: '50%', transform: 'translateX(-50%)', background: 'rgba(15,23,42,0.72)', color: '#fff', fontSize: '10.5px', padding: '2px 8px', borderRadius: '999px', pointerEvents: 'none', whiteSpace: 'nowrap' }}>
+                Drag to Reposition ({orientation})
+              </span>
+            </div>
+          </div>
+        )}
 
         <div style={{ marginTop: '12px', padding: '10px 12px', background: '#eef2ff', borderRadius: '8px', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '13px', color: '#3730a3', fontWeight: '700' }}>
           <Ruler size={16} />
@@ -394,13 +557,12 @@ export function PhotoCustomizer({
         )}
       </section>
 
-      {/* Right: Size Selection, High-Res Upload, Custom Options */}
+      {/* Right: Size, Material, Thickness, Finishing, Upload & Add to Cart */}
       <section className="photo-controls">
-        {/* Dynamic Size & Price Selector */}
-        {!readOnlySize && (enabledSizes.length > 0 || product.supportsCustomSize) && (
+        {!readOnlySize && (
           <div style={{ background: '#f8fafc', border: '1.5px solid #cbd5e1', borderRadius: '12px', padding: '16px', marginBottom: '16px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-              <b style={{ fontSize: '15px', color: '#0f172a' }}>Select Size &amp; Price</b>
+              <b style={{ fontSize: '15px', color: '#0f172a' }}>Configure Specifications</b>
               <b style={{ fontSize: '20px', color: '#4f46e5' }}>{money(activeUnitPrice)}</b>
             </div>
 
@@ -436,11 +598,11 @@ export function PhotoCustomizer({
               </select>
             </div>
 
-            {/* Category-Specific Printing Configuration Options */}
             {[
-              ['materials', 'material', 'Material / GSM'],
+              ['thicknesses', 'thickness', 'Thickness'],
+              ['materials', 'material', 'Paper / Material'],
               ['printingSides', 'printingSides', 'Printing Sides'],
-              ['laminations', 'lamination', 'Lamination / Finish'],
+              ['laminations', 'lamination', 'Finishing / Lamination'],
               ['corners', 'corners', 'Corners'],
               ['folds', 'folds', 'Fold Type']
             ].map(([schemaKey, cfgKey, labelText]) => {
@@ -464,6 +626,48 @@ export function PhotoCustomizer({
               );
             })}
 
+            {/* Clearly Visible Premium Finishing Toggle & Options */}
+            {Array.isArray(configSchema.premiumFinishings) && configSchema.premiumFinishings.length > 0 && (
+              <div style={{ marginTop: '8px', marginBottom: '10px', padding: '10px 12px', background: '#ffffff', borderRadius: '10px', border: '1.5px solid #c7d2fe' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                  <span style={{ fontSize: '13px', fontWeight: '800', color: '#3730a3', display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                    <Sparkles size={14} /> Premium Finishing
+                  </span>
+                  <button
+                    type="button"
+                    className={`btn btn-sm ${showPremiumSection ? 'btn-primary' : 'btn-outline'}`}
+                    onClick={() => {
+                      const nextOpen = !showPremiumSection;
+                      setShowPremiumSection(nextOpen);
+                      if (!nextOpen) {
+                        setSelectedConfig(prev => ({ ...prev, premiumFinishing: 'None' }));
+                      } else {
+                        const firstPrem = configSchema.premiumFinishings.find(f => f.label !== 'None');
+                        if (firstPrem) setSelectedConfig(prev => ({ ...prev, premiumFinishing: firstPrem.label }));
+                      }
+                    }}
+                  >
+                    {showPremiumSection ? 'Premium Enabled' : 'Select Premium'}
+                  </button>
+                </div>
+                {showPremiumSection && (
+                  <div style={{ marginTop: '8px' }}>
+                    <select
+                      className="premium-select"
+                      value={selectedConfig.premiumFinishing || 'None'}
+                      onChange={e => setSelectedConfig(prev => ({ ...prev, premiumFinishing: e.target.value }))}
+                    >
+                      {configSchema.premiumFinishings.map(opt => (
+                        <option key={opt.label} value={opt.label}>
+                          {opt.label}{opt.delta ? ` (+₹${opt.delta})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+              </div>
+            )}
+
             {product.supportsCustomSize && (
               <div style={{ marginTop: '8px' }}>
                 <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '13.5px', fontWeight: '700', color: '#3730a3' }}>
@@ -484,42 +688,22 @@ export function PhotoCustomizer({
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 90px', gap: '8px', marginBottom: '10px' }}>
                       <div>
                         <label style={{ fontSize: '12px', fontWeight: '700', display: 'block', marginBottom: '4px' }}>Width</label>
-                        <input
-                          className="form-control"
-                          type="number"
-                          min="1"
-                          step="0.5"
-                          placeholder="e.g. 24"
-                          value={customWidth}
-                          onChange={e => setCustomWidth(e.target.value)}
-                        />
+                        <input className="form-control" type="number" min="1" step="0.5" placeholder="e.g. 24" value={customWidth} onChange={e => setCustomWidth(e.target.value)} />
                       </div>
                       <div>
                         <label style={{ fontSize: '12px', fontWeight: '700', display: 'block', marginBottom: '4px' }}>Height</label>
-                        <input
-                          className="form-control"
-                          type="number"
-                          min="1"
-                          step="0.5"
-                          placeholder="e.g. 36"
-                          value={customHeight}
-                          onChange={e => setCustomHeight(e.target.value)}
-                        />
+                        <input className="form-control" type="number" min="1" step="0.5" placeholder="e.g. 36" value={customHeight} onChange={e => setCustomHeight(e.target.value)} />
                       </div>
                       <div>
                         <label style={{ fontSize: '12px', fontWeight: '700', display: 'block', marginBottom: '4px' }}>Unit</label>
-                        <select
-                          className="premium-select"
-                          value={customUnit}
-                          onChange={e => setCustomUnit(e.target.value)}
-                        >
+                        <select className="premium-select" value={customUnit} onChange={e => setCustomUnit(e.target.value)}>
                           <option value="in">in</option>
                           <option value="cm">cm</option>
                         </select>
                       </div>
                     </div>
                     <p style={{ fontSize: '12px', color: '#475569', marginBottom: '10px' }}>
-                      Custom dimensions are saved with your order for store review, or contact the owner directly for instant custom-size pricing:
+                      Custom dimensions are saved with your order, or contact the owner directly via WhatsApp:
                     </p>
                     <a
                       href={whatsappCustomHref}
@@ -528,7 +712,7 @@ export function PhotoCustomizer({
                       className="btn btn-sm btn-full"
                       style={{ background: '#16a34a', color: '#ffffff', textDecoration: 'none' }}
                     >
-                      <MessageCircle size={15} /> Contact Owner on WhatsApp (+91 96869 99333)
+                      <MessageCircle size={15} /> Contact Owner on WhatsApp (+{whatsappNumber})
                     </a>
                   </div>
                 )}
@@ -537,14 +721,14 @@ export function PhotoCustomizer({
           </div>
         )}
 
-        {/* Print-Ready File Upload, Drag-Drop & Online Design Studio */}
+        {/* Product-Specific Photo & Artwork Upload */}
         <h3 style={{ fontSize: '16px', fontWeight: '800', marginBottom: '6px', color: '#0f172a' }}>
-          Upload Photos / Print Files ({photos.length}/{limit})
+          Upload Your Design / Photos ({photos.length}/{limit})
         </h3>
         <p style={{ fontSize: '13.5px', color: '#475569', marginBottom: '10px' }}>
           {limit === 1
-            ? 'Upload JPG, PNG, WEBP, SVG, or print-ready PDF, or design online in Studio.'
-            : `Upload up to ${limit} files (JPG, PNG, WEBP, SVG, PDF) or create a design in Studio.`}
+            ? 'Upload JPG, PNG, WEBP, SVG, or PDF, then drag, zoom, or rotate right in the preview.'
+            : `Upload up to ${limit} files (JPG, PNG, WEBP, SVG, PDF) isolated to this product.`}
         </p>
 
         <input
@@ -553,58 +737,55 @@ export function PhotoCustomizer({
           type="file"
           accept=".pdf,.svg,image/jpeg,image/png,image/webp,image/gif,application/pdf,image/svg+xml"
           multiple={limit > 1}
-          onChange={upload}
+          onChange={e => upload(e, null)}
+          disabled={loading}
+          style={{ display: 'none' }}
+        />
+        <input
+          ref={replaceRef}
+          type="file"
+          accept=".pdf,.svg,image/jpeg,image/png,image/webp,image/gif,application/pdf,image/svg+xml"
+          onChange={e => upload(e, activeSlotIdx)}
           disabled={loading}
           style={{ display: 'none' }}
         />
 
         <div
-          onDragOver={e => { e.preventDefault(); setIsDragging(true); }}
-          onDragLeave={() => setIsDragging(false)}
+          onDragOver={e => { e.preventDefault(); setIsDraggingFile(true); }}
+          onDragLeave={() => setIsDraggingFile(false)}
           onDrop={e => {
             e.preventDefault();
-            setIsDragging(false);
+            setIsDraggingFile(false);
             if (e.dataTransfer?.files?.length) {
-              upload({ target: { files: e.dataTransfer.files, value: '' } });
+              upload({ target: { files: e.dataTransfer.files, value: '' } }, null);
             }
           }}
           style={{
             marginBottom: '12px',
             padding: '12px',
             borderRadius: '12px',
-            border: isDragging ? '2px dashed #4f46e5' : '1.5px dashed #cbd5e1',
-            background: isDragging ? '#eef2ff' : '#ffffff'
+            border: isDraggingFile ? '2px dashed #4f46e5' : '1.5px dashed #cbd5e1',
+            background: isDraggingFile ? '#eef2ff' : '#ffffff'
           }}
         >
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              onClick={() => inputRef.current?.click()}
-              disabled={loading || photos.length >= limit}
-            >
-              <Upload size={15} />
-              {loading
-                ? 'Validating...'
-                : photos.length >= limit
-                ? `Max ${limit} Uploaded`
-                : 'Upload / Drop Files'}
-            </button>
-            <button
-              type="button"
-              className="btn btn-outline btn-sm"
-              style={{ borderColor: '#4f46e5', color: '#4f46e5' }}
-              onClick={() => setStudioOpen(true)}
-            >
-              <Sparkles size={15} /> Design in Studio
-            </button>
-          </div>
+          <button
+            type="button"
+            className="btn btn-outline btn-full"
+            onClick={() => inputRef.current?.click()}
+            disabled={loading || photos.length >= limit}
+          >
+            <Upload size={16} />
+            {loading
+              ? 'Optimizing Preview...'
+              : photos.length >= limit
+              ? `Maximum ${limit} File${limit === 1 ? '' : 's'} Uploaded`
+              : 'Upload / Drop Image or Print File'}
+          </button>
           <small style={{ display: 'block', fontSize: '11.5px', color: '#64748b', marginTop: '6px' }}>
-            Supports PDF, SVG, JPG, PNG, WEBP up to 25 MB. Original full-resolution files are preserved in storage for crisp printing.
+            Original full-resolution files (up to 25 MB) are stored securely per product &amp; customer account.
           </small>
         </div>
 
-        {/* Upload Progress Indicator */}
         {(loading || progress.pct > 0) && (
           <div style={{ marginBottom: '14px', padding: '10px 12px', background: '#eef2ff', borderRadius: '8px', border: '1px solid #c7d2fe' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', fontWeight: '700', color: '#3730a3', marginBottom: '6px' }}>
@@ -624,7 +805,6 @@ export function PhotoCustomizer({
           </div>
         )}
 
-        {/* Uploaded Files & Print Quality Report (GREEN / YELLOW / RED) */}
         {photos.length > 0 && (
           <div className="photo-list" style={{ maxHeight: '230px', overflowY: 'auto', marginBottom: '14px' }}>
             {photos.map((photo, index) => {
@@ -636,7 +816,18 @@ export function PhotoCustomizer({
                   ? { bg: '#fef3c7', fg: '#b45309' }
                   : { bg: '#fee2e2', fg: '#b91c1c' };
               return (
-                <div className="photo-list-item" key={`${photo.fingerprint || photo.name}-${index}`} style={{ flexDirection: 'column', alignItems: 'stretch', gap: '6px' }}>
+                <div
+                  className="photo-list-item"
+                  key={`${photo.fingerprint || photo.name}-${index}`}
+                  onClick={() => setActiveSlotIdx(index)}
+                  style={{
+                    flexDirection: 'column',
+                    alignItems: 'stretch',
+                    gap: '6px',
+                    cursor: 'pointer',
+                    borderColor: activeSlotIdx === index ? '#4f46e5' : undefined
+                  }}
+                >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                     <img src={photo.thumbData || photo.previewData || photo.data} alt={`Uploaded ${index + 1}`} style={{ width: '48px', height: '48px', objectFit: 'cover', borderRadius: '6px' }} />
                     <span style={{ minWidth: 0, flex: 1 }}>
@@ -647,9 +838,9 @@ export function PhotoCustomizer({
                       </small>
                     </span>
                     <div className="photo-actions">
-                      <button type="button" onClick={() => move(index, -1)} disabled={loading || index === 0} title="Move earlier">↑</button>
-                      <button type="button" onClick={() => move(index, 1)} disabled={loading || index === photos.length - 1} title="Move later">↓</button>
-                      <button type="button" onClick={() => updatePhotos(photos.filter((_, i) => i !== index))} disabled={loading} title="Remove">×</button>
+                      <button type="button" onClick={e => { e.stopPropagation(); move(index, -1); }} disabled={loading || index === 0} title="Move earlier">↑</button>
+                      <button type="button" onClick={e => { e.stopPropagation(); move(index, 1); }} disabled={loading || index === photos.length - 1} title="Move later">↓</button>
+                      <button type="button" onClick={e => { e.stopPropagation(); setPhotos(photos.filter((_, i) => i !== index)); setActiveSlotIdx(0); }} disabled={loading} title="Remove">×</button>
                     </div>
                   </div>
                   <div style={{ padding: '6px 9px', borderRadius: '6px', background: badgeColor.bg, color: badgeColor.fg, fontSize: '11.5px', fontWeight: '700' }}>
@@ -680,29 +871,53 @@ export function PhotoCustomizer({
             className="form-control"
             value={message}
             onChange={event => setMessage(event.target.value)}
-            placeholder="Any specific crop or layout preferences for our print designer..."
+            placeholder="Any specific crop or layout preferences..."
             rows="2"
           />
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-          <div>
-            <span style={{ fontSize: '14px', fontWeight: '700', display: 'block' }}>Quantity</span>
-            <small style={{ fontSize: '12.5px', color: '#475569' }}>
-              Line Total: <b style={{ color: '#0f172a' }}>{money(estimatedLineTotal)}</b>
-              {bulkDiscountRate > 0 && (
-                <span style={{ marginLeft: '6px', color: '#15803d', fontWeight: '700' }}>
-                  ({Math.round(bulkDiscountRate * 100)}% Bulk Discount!)
-                </span>
-              )}
-            </small>
+        {/* Pack Quantity Selector for Business Cards & Brochures OR Standard Counter */}
+        {Array.isArray(product.qtyOptions) && product.qtyOptions.length > 0 ? (
+          <div style={{ marginBottom: '16px' }}>
+            <label style={{ fontSize: '13.5px', fontWeight: '700', display: 'block', marginBottom: '6px' }}>
+              Select Pack Quantity ({product.unit || 'units'}) — Total: {money(estimatedLineTotal)}
+            </label>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              {product.qtyOptions.map((units, idx) => {
+                const packCount = idx + 1;
+                return (
+                  <button
+                    key={units}
+                    type="button"
+                    className={`btn btn-sm ${qty === packCount ? 'btn-primary' : 'btn-outline'}`}
+                    onClick={() => setQty(packCount)}
+                  >
+                    {units} {product.unit || 'units'}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-          <div className="cart-qty-ctrl">
-            <button type="button" onClick={() => setQty(Math.max(1, qty - 1))} aria-label="Decrease quantity"><Minus size={15} /></button>
-            <b>{qty}</b>
-            <button type="button" onClick={() => setQty(qty + 1)} aria-label="Increase quantity"><Plus size={15} /></button>
+        ) : (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+            <div>
+              <span style={{ fontSize: '14px', fontWeight: '700', display: 'block' }}>Quantity</span>
+              <small style={{ fontSize: '12.5px', color: '#475569' }}>
+                Line Total: <b style={{ color: '#0f172a' }}>{money(estimatedLineTotal)}</b>
+                {bulkDiscountRate > 0 && (
+                  <span style={{ marginLeft: '6px', color: '#15803d', fontWeight: '700' }}>
+                    ({Math.round(bulkDiscountRate * 100)}% Bulk Discount!)
+                  </span>
+                )}
+              </small>
+            </div>
+            <div className="cart-qty-ctrl">
+              <button type="button" onClick={() => setQty(Math.max(1, qty - 1))} aria-label="Decrease quantity"><Minus size={15} /></button>
+              <b>{qty}</b>
+              <button type="button" onClick={() => setQty(qty + 1)} aria-label="Increase quantity"><Plus size={15} /></button>
+            </div>
           </div>
-        </div>
+        )}
 
         <button
           type="button"
@@ -713,25 +928,76 @@ export function PhotoCustomizer({
           {submitLabel
             ? submitLabel
             : photos.length
-            ? `Add ${qty} Custom Item(s) to Cart — ${money(estimatedLineTotal)}`
-            : `Add ${qty} to Cart — ${money(estimatedLineTotal)}`}
+            ? `Add Custom Design to Cart — ${money(estimatedLineTotal)}`
+            : `Add to Cart — ${money(estimatedLineTotal)}`}
           <ArrowRight size={18} />
         </button>
+
+        {/* Dedicated Mug Bulk Order via WhatsApp Button */}
+        {product.cat === 'Mugs & Bottles' && (
+          <a
+            href={whatsappMugBulkHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="btn btn-outline btn-full"
+            style={{ marginTop: '10px', borderColor: '#16a34a', color: '#15803d', textDecoration: 'none' }}
+          >
+            <MessageCircle size={16} /> Bulk Orders: Contact via WhatsApp
+          </a>
+        )}
       </section>
 
-      {studioOpen && (
-        <DesignStudioModal
-          product={product}
-          ownerEmail={ownerEmail}
-          onClose={() => setStudioOpen(false)}
-          onAttachDesign={designAsset => {
-            if (photos.length < limit) {
-              updatePhotos([...photos, designAsset]);
-            } else {
-              updatePhotos([designAsset, ...photos.slice(1)]);
-            }
-          }}
-        />
+      {/* Full-Screen Interactive Photo Editor Modal */}
+      {editorModalOpen && activePhoto && (
+        <div className="modal-overlay" style={{ zIndex: 135 }} onClick={() => setEditorModalOpen(false)}>
+          <div className="modal-content wide" style={{ maxWidth: '860px' }} onClick={e => e.stopPropagation()}>
+            <button className="modal-close-btn" onClick={() => setEditorModalOpen(false)} aria-label="Close editor">
+              <X size={18} />
+            </button>
+            <span className="section-tag">FULL-SCREEN IMAGE EDITOR</span>
+            <h3 style={{ fontSize: '20px', fontWeight: '800', margin: '4px 0 12px' }}>{product.name} — Slot #{activeSlotIdx + 1}</h3>
+
+            <div
+              onPointerDown={e => {
+                e.currentTarget.setPointerCapture(e.pointerId);
+                dragOriginRef.current = { x: e.clientX, y: e.clientY, panX: activePhoto.panX || 0, panY: activePhoto.panY || 0 };
+              }}
+              onPointerMove={e => {
+                if (!dragOriginRef.current) return;
+                const dx = ((e.clientX - dragOriginRef.current.x) / 260) * 40;
+                const dy = ((e.clientY - dragOriginRef.current.y) / 260) * 40;
+                updatePhotoAt(activeSlotIdx, {
+                  panX: Math.max(-45, Math.min(45, Math.round(dragOriginRef.current.panX + dx))),
+                  panY: Math.max(-45, Math.min(45, Math.round(dragOriginRef.current.panY + dy)))
+                });
+              }}
+              onPointerUp={() => { dragOriginRef.current = null; }}
+              style={{
+                aspectRatio: editorAspect,
+                maxHeight: '56vh',
+                margin: '0 auto 16px',
+                overflow: 'hidden',
+                borderRadius: '14px',
+                border: '2px solid #4f46e5',
+                cursor: 'grab',
+                touchAction: 'none',
+                background: '#f8fafc'
+              }}
+            >
+              <img src={activePhoto.previewData || activePhoto.data} alt="Full-screen crop editor" style={getPhotoStyle(activePhoto)} />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+              <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                <button type="button" className="btn btn-sm btn-outline" onClick={() => updatePhotoAt(activeSlotIdx, { zoom: Math.min(2.5, (activePhoto.zoom || 1) + 0.15) })}><ZoomIn size={14} /> Zoom In</button>
+                <button type="button" className="btn btn-sm btn-outline" onClick={() => updatePhotoAt(activeSlotIdx, { zoom: Math.max(0.6, (activePhoto.zoom || 1) - 0.15) })}><ZoomOut size={14} /> Zoom Out</button>
+                <button type="button" className="btn btn-sm btn-outline" onClick={() => updatePhotoAt(activeSlotIdx, { rotate: ((activePhoto.rotate || 0) + 90) % 360 })}><RotateCw size={14} /> Rotate 90°</button>
+                <button type="button" className="btn btn-sm btn-outline" onClick={() => updatePhotoAt(activeSlotIdx, { zoom: 1, panX: 0, panY: 0, rotate: 0, fitMode: 'cover' })}><RefreshCw size={14} /> Reset</button>
+              </div>
+              <button type="button" className="btn btn-primary" onClick={() => setEditorModalOpen(false)}>Apply &amp; Return</button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Customer Frame Sample Preview Modal */}
@@ -751,7 +1017,7 @@ export function PhotoCustomizer({
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
               <span style={{ fontSize: '13px', color: '#475569' }}>
-                {photos.length} photo(s) placed · High-res original ready for print
+                {photos.length} file(s) placed · High-res original ready for print
               </span>
               <button type="button" className="btn btn-primary" onClick={() => setSampleModalOpen(false)}>
                 Done Inspecting
@@ -773,24 +1039,35 @@ export function SavedPhotos({ item, requester = null }) {
       <div style={{ fontSize: '12.5px', fontWeight: '700', color: '#3730a3', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
         <Ruler size={14} /> Sample Dimensions: {dimsText}
       </div>
-      <div style={{ marginBottom: '10px', maxWidth: '300px' }}>
-        <Preview product={item} photos={item.photos} />
-      </div>
-      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
         {item.photos.map((photo, index) => (
-          <div key={index} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px' }}>
+          <div key={index} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '4px', width: '92px' }}>
             <img
               src={photo.thumbData || photo.previewData || photo.data}
-              alt={`Attached ${index + 1}`}
-              style={{ width: '58px', height: '58px', objectFit: 'cover', borderRadius: '6px', border: '1px solid #cbd5e1' }}
+              alt={photo.name || `Photo ${index + 1}`}
+              style={{ width: '76px', height: '76px', objectFit: 'cover', borderRadius: '8px', border: '1px solid #cbd5e1' }}
             />
+            <span style={{ fontSize: '11px', color: '#475569', textAlign: 'center', wordBreak: 'break-all' }}>
+              #{index + 1}
+              {photo.rotate ? ` (${photo.rotate}°)` : ''}
+            </span>
             <button
               type="button"
               onClick={() => downloadOriginalMedia(photo, requester)}
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '11.5px', fontWeight: '700', color: '#4f46e5', padding: '3px 6px', background: '#eef2ff', borderRadius: '5px' }}
-              title="Download original full-resolution print file"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                fontSize: '11px',
+                fontWeight: '700',
+                color: '#4f46e5',
+                background: '#eef2ff',
+                padding: '3px 8px',
+                borderRadius: '6px'
+              }}
+              title="Download original high-resolution print file"
             >
-              <Download size={12} /> Original #{index + 1}
+              <Download size={11} /> Print File
             </button>
           </div>
         ))}

@@ -265,7 +265,7 @@ export default function LuxuryHomepage({
             </p>
             <div className="lx-inline-links">
               <button type="button" className="lx-btn-dark" onClick={onCreateDesign}>
-                Open Online Design Studio <ArrowRight size={16} />
+                Customize Photo Frames <ArrowRight size={16} />
               </button>
               <button type="button" className="lx-btn-ghost" onClick={() => onNavigateShop('Wall Frames')}>
                 Explore Custom Frames

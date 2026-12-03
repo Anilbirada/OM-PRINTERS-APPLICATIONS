@@ -116,7 +116,7 @@ async function runTestSuite() {
   const bizCards = prods.filter(p => p.cat === 'Business Cards');
   assert(bizCards.length === 1 && bizCards[0].id === 'BIZ-01', 'Only confirmed BIZ-01 shown in Business Cards (2nd design not invented)');
   assert(prods.some(p => p.id === 'ACR-01' && p.cat === 'Acrylic Frames'), 'Acrylic Wall Frame (ACR-01) available');
-  assert(prods.some(p => p.id === 'ACR-02' && p.cat === 'Acrylic Frames'), 'Magnetic Acrylic Desk Block (ACR-02) available');
+  assert(!prods.some(p => p.id === 'ACR-02'), 'Magnetic Acrylic (ACR-02) removed from customer catalog');
   assert(prods.some(p => p.id === 'SUN-01' && p.cat === 'Sunboard Cutouts'), 'Sunboard Cutout (SUN-01) available');
   assert(prods.find(p => p.id === 'WL 01')?.price === 800, 'Preserved MDF Frame WL 01 price (₹800)');
 
@@ -281,12 +281,20 @@ async function runTestSuite() {
     items: [{
       id: 'BIZ-01',
       qty: 5,
-      selectedConfig: { material: 'Textured Ivory Cotton', printingSides: 'Double Side', corners: 'Rounded Corners' }
+      selectedConfig: { material: '300 GSM', printingSides: 'Double Side', lamination: 'Glossy Lamination', premiumFinishing: 'Raised Metallic Foil', corners: 'Rounded Corners' }
     }],
     couponCode: 'OM10',
     applyDelivery: true
   });
-  assert(bizPricing.items[0].unitPrice === (499 + 120 + 150 + 60), 'Authoritative pricing includes configured material/sides/corner add-ons');
+  assert(bizPricing.items[0].unitPrice === (499 + 150 + 50 + 220 + 60), 'Authoritative pricing includes 300 GSM, Double Side, Glossy, Premium Raised Metallic Foil & Rounded Corners');
+  const acrPricing = calculateOrderPricing({
+    items: [{ id: 'ACR-01', selectedSize: '12 × 18 in', qty: 1, selectedConfig: { thickness: '8 mm', lamination: 'Sparkle Lamination' } }]
+  });
+  assert(acrPricing.items[0].unitPrice === (899 + 200), 'Acrylic 8 mm + Sparkle Lamination pricing resolved authoritatively');
+  const broPricing = calculateOrderPricing({
+    items: [{ id: 'BRO-01', selectedSize: 'A4', qty: 1, selectedConfig: { material: 'Silk', lamination: 'Matte Lamination' } }]
+  });
+  assert(broPricing.items[0].unitPrice === (899 + 120 + 80), 'Brochure Silk + Matte Lamination pricing resolved authoritatively');
   assert(bizPricing.bulkDiscount > 0, 'Bulk quantity tier discount applied for 5+ units');
   assert(bizPricing.couponDiscount > 0 && bizPricing.appliedCoupon?.code === 'OM10', 'Valid coupon OM10 applied cleanly');
   assert(bizPricing.gstAmount > 0 && bizPricing.taxableAmount > 0, 'GST taxable breakdown computed');

@@ -45,14 +45,14 @@ export function answerAssistantQuery(question, user = null) {
       const packs = Math.max(1, Math.round(reqUnits / (biz.minQty || 100)));
       const pricing = calculateOrderPricing({ items: [{ ...biz, qty: packs }] }, products, settings);
       return {
-        text: `${biz.name} (${biz.id}): Starts at ${money(biz.price)} per pack of ${biz.minQty || 100} cards on 450 GSM Velvet Art Card. Estimated total for ${packs} pack(s) (~${packs * (biz.minQty || 100)} cards): ${money(pricing.finalTotal)} (including any bulk tier discount).`
+        text: `${biz.name} (${biz.id}): Starts at ${money(biz.price)} per pack of ${biz.minQty || 100} cards on 300 GSM Cardstock (Matte, Glossy, or Premium Raised Metallic Foil). Estimated total for ${packs} pack(s) (~${packs * (biz.minQty || 100)} cards): ${money(pricing.finalTotal)}.`
       };
     }
   }
 
   if (q.includes('upload') || q.includes('design') || q.includes('proof') || q.includes('approve')) {
     return {
-      text: 'Click any product -> upload JPG, PNG, WEBP, SVG, or print-ready PDF (up to 25 MB) or click "Design in Studio". You will see an instant Print Quality Report (GREEN/YELLOW/RED). Once ordered, Super Admin sends a Digital Proof to "My Orders" where you can Approve or Request Revision before printing starts.'
+      text: 'Click any product -> upload JPG, PNG, WEBP, SVG, or print-ready PDF (up to 25 MB) and adjust zoom, rotation, and positioning directly in the Live Preview. You will see an instant Print Quality Report (GREEN/YELLOW/RED) and receive a Digital Proof for approval in "My Orders".'
     };
   }
 

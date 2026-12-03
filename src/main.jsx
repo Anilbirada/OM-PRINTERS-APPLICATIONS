@@ -15,7 +15,6 @@ import AdminDashboard from './AdminDashboard.jsx';
 import BrandLogo from './BrandLogo.jsx';
 import AiAssistantWidget from './AiAssistantWidget.jsx';
 import LuxuryHomepage from './LuxuryHomepage.jsx';
-import DesignStudioModal from './DesignStudioModal.jsx';
 import {
   getProducts, getOrders, createOrder, authenticate, createAccount,
   reviseOrderSample, getNotificationsForCustomer, markNotificationRead,
@@ -390,14 +389,26 @@ function RecommendedProductsSection({ title, subtitle, items, onSelectProduct })
   );
 }
 
+function formatItemConfigSummary(item) {
+  const parts = [];
+  if (item.orientation) parts.push(item.orientation);
+  const cfg = item.selectedConfig || {};
+  if (cfg.thickness) parts.push(`Thickness: ${cfg.thickness}`);
+  if (cfg.material) parts.push(`Material: ${cfg.material}`);
+  if (cfg.printingSides) parts.push(cfg.printingSides);
+  if (cfg.lamination && cfg.lamination !== 'None') parts.push(cfg.lamination);
+  if (cfg.premiumFinishing && cfg.premiumFinishing !== 'None') parts.push(`Premium: ${cfg.premiumFinishing}`);
+  if (cfg.corners) parts.push(cfg.corners);
+  if (cfg.folds) parts.push(cfg.folds);
+  return parts.join(' · ');
+}
+
 function ProductOrderModal({
   product,
   allProducts,
   onClose,
   onSelectProduct,
   onAdd,
-  sharedPhoto,
-  onSharedPhotoChange,
   ownerEmail,
   whatsappNumber
 }) {
@@ -477,13 +488,23 @@ function ProductOrderModal({
             </div>
 
             <h2 style={{ fontSize: '26px', fontWeight: '800', color: '#0f172a', margin: '4px 0 8px' }}>{product.name}</h2>
-            <p style={{ fontSize: '14.5px', color: '#475569', margin: 0 }}>{product.desc}</p>
-
-            <ul className="pdp-bullets">
-              {bullets.map((line, i) => (
-                <li key={i}>{line}</li>
-              ))}
-            </ul>
+            <div style={{ marginTop: '10px', padding: '12px 14px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '12px' }}>
+              <b style={{ fontSize: '13.5px', color: '#0f172a', display: 'block', marginBottom: '4px' }}>About This Item</b>
+              <p style={{ fontSize: '14px', color: '#475569', margin: 0 }}>{product.desc}</p>
+              <ul className="pdp-bullets">
+                {bullets.map((line, i) => (
+                  <li key={i}>{line}</li>
+                ))}
+              </ul>
+              <a
+                href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Hello OM PRINTS! I would like customization help for ${product.name} (${product.id}).`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: '700', color: '#15803d', textDecoration: 'none', marginTop: '4px' }}
+              >
+                <MessageCircle size={14} /> Need customization help? Chat on WhatsApp (+{whatsappNumber})
+              </a>
+            </div>
 
             <div className="pdp-dispatch-note">
               Orders placed before <b>4:30 PM</b> are prioritized for express dispatch from our Bengaluru studio (24–48 hrs turnaround, subject to artwork approval).
@@ -516,8 +537,6 @@ function ProductOrderModal({
           product={product}
           onAdd={onAdd}
           onDone={onClose}
-          sharedPhoto={sharedPhoto}
-          onSharedPhotoChange={onSharedPhotoChange}
           ownerEmail={ownerEmail}
           whatsappNumber={whatsappNumber}
         />
@@ -585,7 +604,6 @@ function App() {
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [editingCartItem, setEditingCartItem] = useState(null);
   const [editingOrderSample, setEditingOrderSample] = useState(null);
-  const [sharedPhoto, setSharedPhoto] = useState(null);
   const [authModal, setAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState('login');
   const [authError, setAuthError] = useState('');
@@ -597,7 +615,6 @@ function App() {
   const [appliedCouponCode, setAppliedCouponCode] = useState('');
   const [proofModalOrder, setProofModalOrder] = useState(null);
   const [proofComment, setProofComment] = useState('');
-  const [homeStudioOpen, setHomeStudioOpen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
 
   useEffect(() => {
@@ -920,8 +937,8 @@ function App() {
             <button className={`nav-link-btn ${page === 'shop' && category !== 'All Products' ? 'active' : ''}`} onClick={() => { setCategory('Wall Frames'); navigate('shop'); }}>
               Categories
             </button>
-            <button className="nav-link-btn" onClick={() => { if (page === 'home') { setHomeStudioOpen(true); } else { setCategory('Acrylic Frames'); navigate('shop'); } }}>
-              Custom Printing
+            <button className="nav-link-btn" onClick={() => { setCategory('Wall Frames'); navigate('shop'); }}>
+              Photo Frames
             </button>
             <button className={`nav-link-btn ${page === 'account' ? 'active' : ''}`} onClick={() => { if (user) navigate(user.role === 'admin' ? 'admin' : 'account'); else openAuthModal('login'); }}>
               My Orders
@@ -1038,7 +1055,7 @@ function App() {
             setCategory(cat || 'All Products');
             navigate('shop');
           }}
-          onCreateDesign={() => setHomeStudioOpen(true)}
+          onCreateDesign={() => { setCategory('Wall Frames'); navigate('shop'); }}
           settings={settings}
           whatsappGeneralHref={whatsappGeneralHref}
           ProductCarouselShelf={ProductCarouselShelf}
@@ -1181,6 +1198,11 @@ function App() {
                       <span style={{ color: '#3730a3', fontWeight: '700' }}>
                         Code: {item.id} · Dimensions: {formatDimensionsDisplay(item.selectedSize || item.size, item.selectedSizeCm || item.sizeCm)}
                       </span>
+                      {formatItemConfigSummary(item) && (
+                        <span style={{ fontSize: '12.5px', color: '#475569', fontWeight: '600' }}>
+                          Specs: {formatItemConfigSummary(item)}
+                        </span>
+                      )}
                       {item.isCustomSizeRequest && (
                         <span style={{ color: '#b45309', fontWeight: '700' }}>
                           Custom Size Request: {item.customDimensions} (Owner will confirm final quote)
@@ -1391,6 +1413,11 @@ function App() {
                       <small style={{ display: 'block', color: '#3730a3', fontSize: '12.5px', fontWeight: '600' }}>
                         {formatDimensionsDisplay(item.selectedSize || item.size, item.selectedSizeCm || item.sizeCm)}
                       </small>
+                      {formatItemConfigSummary(item) && (
+                        <small style={{ display: 'block', color: '#475569', fontSize: '12px' }}>
+                          {formatItemConfigSummary(item)}
+                        </small>
+                      )}
                       <small style={{ display: 'block', color: '#64748b', fontSize: '13px' }}>Qty: {item.qty} × {money(item.price)}</small>
                     </div>
                     <b>{money(item.price * item.qty)}</b>
@@ -1866,22 +1893,6 @@ function App() {
         </div>
       )}
 
-      {/* ================= MODAL: HOMEPAGE DESIGN STUDIO LAUNCHER ================= */}
-      {homeStudioOpen && (
-        <DesignStudioModal
-          product={products[0]}
-          ownerEmail={user?.email || 'guest'}
-          onClose={() => setHomeStudioOpen(false)}
-          onAttachDesign={designAsset => {
-            setSharedPhoto(designAsset);
-            setHomeStudioOpen(false);
-            setCategory('Business Cards');
-            navigate('shop');
-            notify('Design saved! Choose any product to attach your artwork.');
-          }}
-        />
-      )}
-
       {/* ================= MODAL: AUTHENTICATION ================= */}
       {authModal && (
         <div className="modal-overlay" onClick={() => setAuthModal(false)}>
@@ -1997,8 +2008,6 @@ function App() {
           onClose={() => setSelectedProduct(null)}
           onSelectProduct={nextProd => setSelectedProduct(nextProd)}
           onAdd={addToCart}
-          sharedPhoto={sharedPhoto}
-          onSharedPhotoChange={setSharedPhoto}
           ownerEmail={user?.email || 'guest'}
           whatsappNumber={settings.whatsappNumber || '919686999333'}
         />
