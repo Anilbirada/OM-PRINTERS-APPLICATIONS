@@ -905,8 +905,8 @@ function App() {
             <a href={whatsappGeneralHref} target="_blank" rel="noopener noreferrer" style={{ color: '#15803d' }}>
               <MessageCircle size={13} /> WhatsApp
             </a>
-            <a href={settings.instagramUrl || 'https://www.instagram.com/omprints.in/'} target="_blank" rel="noopener noreferrer" style={{ color: '#be185d' }}>
-              <Instagram size={13} /> {settings.instagramHandle || '@omprints.in'}
+            <a href={settings.instagramUrl || 'https://www.instagram.com/omprints24?cnvx=MXB3cmdiN202OWtldA=='} target="_blank" rel="noopener noreferrer" style={{ color: '#be185d' }}>
+              <Instagram size={13} /> {settings.instagramHandle || '@omprints24'}
             </a>
           </div>
         </div>
@@ -1758,12 +1758,12 @@ function App() {
                 <MessageCircle size={15} /> WhatsApp Us
               </a>
               <a
-                href={settings.instagramUrl || 'https://www.instagram.com/omprints.in/'}
+                href={settings.instagramUrl || 'https://www.instagram.com/omprints24?cnvx=MXB3cmdiN202OWtldA=='}
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{ padding: '8px 14px', background: 'linear-gradient(135deg, #ec4899, #8b5cf6)', color: '#ffffff', borderRadius: '20px', fontSize: '12.5px', fontWeight: '700', textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
               >
-                <Instagram size={15} /> {settings.instagramHandle || '@omprints.in'}
+                <Instagram size={15} /> {settings.instagramHandle || '@omprints24'}
               </a>
             </div>
           </div>

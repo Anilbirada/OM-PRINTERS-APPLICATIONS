@@ -334,8 +334,8 @@ export default function LuxuryHomepage({
             <a href={whatsappGeneralHref} target="_blank" rel="noopener noreferrer" className="lx-btn-ivory" style={{ textDecoration: 'none' }}>
               <MessageCircle size={17} /> WhatsApp Concierge
             </a>
-            <a href={settings.instagramUrl || 'https://www.instagram.com/omprints.in/'} target="_blank" rel="noopener noreferrer" className="lx-btn-ivory" style={{ textDecoration: 'none' }}>
-              <Instagram size={17} /> {settings.instagramHandle || '@omprints.in'}
+            <a href={settings.instagramUrl || 'https://www.instagram.com/omprints24?cnvx=MXB3cmdiN202OWtldA=='} target="_blank" rel="noopener noreferrer" className="lx-btn-ivory" style={{ textDecoration: 'none' }}>
+              <Instagram size={17} /> {settings.instagramHandle || '@omprints24'}
             </a>
           </div>
         </div>

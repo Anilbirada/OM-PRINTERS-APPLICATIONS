@@ -1305,11 +1305,11 @@ export default function AdminDashboard({ go, onSignOut, actor, onDataSync }) {
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                   <div className="form-group">
                     <label>Instagram Handle</label>
-                    <input className="form-control" name="instagramHandle" defaultValue={settings.instagramHandle || '@omprints.in'} />
+                    <input className="form-control" name="instagramHandle" defaultValue={settings.instagramHandle || '@omprints24'} />
                   </div>
                   <div className="form-group">
                     <label>Instagram Profile URL</label>
-                    <input className="form-control" name="instagramUrl" defaultValue={settings.instagramUrl || 'https://www.instagram.com/omprints.in/'} />
+                    <input className="form-control" name="instagramUrl" defaultValue={settings.instagramUrl || 'https://www.instagram.com/omprints24?cnvx=MXB3cmdiN202OWtldA=='} />
                   </div>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>

@@ -1318,8 +1318,8 @@ export function getSettings() {
     tagline: 'PERSONALISED WITH LOVE',
     phone: '+91 96869 99333',
     whatsappNumber: '919686999333',
-    instagramUrl: 'https://www.instagram.com/omprints.in/',
-    instagramHandle: '@omprints.in',
+    instagramUrl: 'https://www.instagram.com/omprints24?cnvx=MXB3cmdiN202OWtldA==',
+    instagramHandle: '@omprints24',
     whatsappApiConfigured: false,
     email: 'contact@omprints.in',
     gstin: '29ABCDE1234F1Z5',
@@ -1335,7 +1335,12 @@ export function getSettings() {
     enableCashOnDelivery: true,
     minFreeShipping: 999
   };
-  return { ...defaults, ...loadData(DB_KEYS.SETTINGS, {}) };
+  const merged = { ...defaults, ...loadData(DB_KEYS.SETTINGS, {}) };
+  if (merged.instagramUrl === 'https://www.instagram.com/omprints.in/') {
+    merged.instagramUrl = defaults.instagramUrl;
+    if (merged.instagramHandle === '@omprints.in') merged.instagramHandle = defaults.instagramHandle;
+  }
+  return merged;
 }
 
 export function saveSettings(settings, actor) {
