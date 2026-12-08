@@ -7,7 +7,7 @@ import {
   Wallet, Tag, Eye, EyeOff, AlertCircle, Printer, Layers, Award,
   Bell, MessageCircle, Instagram, Edit3, Ruler, PlayCircle,
   ChevronLeft, ChevronRight, ZoomIn, ZoomOut, Star,
-  FileText, RotateCcw, ThumbsUp, ThumbsDown
+  FileText, RotateCcw, ThumbsUp, ThumbsDown, ArrowUp
 } from 'lucide-react';
 import './style.css';
 import { PhotoCustomizer, SavedPhotos } from './PhotoCustomizer.jsx';
@@ -186,8 +186,13 @@ function ProductCarouselShelf({
 
                 <div className="carousel-card-body">
                   <h3 className="carousel-card-title">{prod.name}</h3>
-                  <div className="carousel-card-price">from {money(prod.price)}</div>
-                  <div className="carousel-card-minqty">Min.Qty : {prod.minQty || 1}</div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+                    <div className="carousel-card-price">from {money(prod.price)}</div>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '12px', fontWeight: '700', color: '#b45309' }}>
+                      <Star size={12} fill="#f59e0b" color="#f59e0b" /> 4.8
+                    </span>
+                  </div>
+                  <div className="carousel-card-minqty">Min.Qty : {prod.minQty || 1} · Quick View →</div>
                 </div>
               </article>
             );
@@ -1055,7 +1060,7 @@ function App() {
             setCategory(cat || 'All Products');
             navigate('shop');
           }}
-          onCreateDesign={() => { setCategory('Wall Frames'); navigate('shop'); }}
+          onCreateDesign={cat => { setCategory(cat || 'Wall Frames'); navigate('shop'); }}
           settings={settings}
           whatsappGeneralHref={whatsappGeneralHref}
           ProductCarouselShelf={ProductCarouselShelf}
@@ -1825,6 +1830,17 @@ function App() {
             <span>WhatsApp Order Help</span>
           </a>
           <AiAssistantWidget user={user} />
+          {isScrolled && (
+            <button
+              type="button"
+              className="scroll-top-fab"
+              onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+              aria-label="Scroll back to top"
+              title="Back to top"
+            >
+              <ArrowUp size={18} />
+            </button>
+          )}
         </>
       )}
 
