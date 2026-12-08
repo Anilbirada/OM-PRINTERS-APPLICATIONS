@@ -7,7 +7,9 @@ import {
 import { processUploadFile, downloadOriginalMedia, evaluateDesignQuality } from './mediaStore.js';
 import {
   formatDimensionsDisplay, convertInchesToCm,
-  getProductConfigOptions, resolveAuthoritativeItemPrice
+  getProductConfigOptions, resolveAuthoritativeItemPrice,
+  getCustomizationDraft, saveCustomizationDraft, saveCustomDesign,
+  logWhatsAppEnquiry
 } from './db.js';
 
 // Coordinates correspond to the visible photo openings in the catalogue images.
@@ -19,7 +21,7 @@ const layouts = {
   'WL 05': [[49.7, 7, 7.6, 11.2, 'circle'], [58.3, 13, 7.6, 11.2, 'circle'], [64.8, 22.9, 7.6, 11.2, 'circle'], [15.1, 55.8, 10.1, 20.6], [28.7, 63.5, 10.1, 20.6], [42.1, 55.8, 10.1, 20.6], [55.5, 63.5, 10.1, 20.6], [69, 55.8, 10.1, 20.6]],
   'WL 06': [[3.2, 19.9, 21.4, 20.7], [27.6, 18.5, 35, 40.3, 'heart'], [65.3, 19.9, 22.1, 20.7], [5.4, 53.8, 26.3, 18.5, 'rotate-right'], [34.3, 62.4, 21.7, 19.6], [58.1, 53.8, 26.3, 18.5, 'rotate-left']],
   'WL 07': [[10, 18, 24, 58, 'rounded'], [38, 18, 24, 58, 'rounded'], [66, 18, 24, 58, 'rounded']],
-  'WL 08': [[14, 15, 22, 32], [39, 15, 22, 32], [64, 15, 22, 32], [24, 52, 24, 32], [52, 52, 24, 32]],
+  'WL 08': [[17, 17, 20, 27], [40, 17, 20, 27], [63, 17, 20, 27], [25, 49, 22, 28], [53, 49, 22, 28]],
   'WL 09': [[18, 20, 28, 56, 'heart'], [54, 20, 28, 56, 'heart']],
   'WL 10': [[18, 15, 64, 70]],
   'WL 11': [[12, 14, 24, 34], [38, 14, 24, 34], [64, 14, 24, 34], [12, 52, 24, 34], [38, 52, 24, 34], [64, 52, 24, 34]],
@@ -32,8 +34,9 @@ const layouts = {
   'TL 08': [[11.7, 25, 38.3, 48, 'heart'], [53.8, 25, 38.3, 48, 'heart']],
   'TL 17': [[17.5, 3, 30, 13.6], [17.5, 17, 11, 12], [36.6, 17, 10.5, 7], [30.5, 25, 15, 20, 'diagonal'], [17.5, 47.8, 30, 15]],
   'LED-01': [[18, 0, 61, 81]],
-  'ACR-01': [[28, 19, 44, 62, 'rounded']],
-  'SUN-01': [[34, 16, 32, 62, 'rounded']],
+  'CUSTOM-BLK-FRAME': [[31, 18, 38, 64]],
+  'ACR-01': [[35, 5, 48, 70, 'rounded']],
+  'SUN-01': [[35.5, 42.5, 29, 29, 'circle']],
   'CL 01': [[38.5, 26.4, 28.2, 40.3, 'circle']],
   'CL 02': [[39, 18, 28, 39.5, 'circle']],
   'CL 04': [[45.3, 30.2, 14.2, 23, 'circle'], [44, 1, 17, 22, 'diamond'], [36.8, 18, 10.7, 16, 'circle'], [57.4, 18, 10.7, 16, 'circle'], [23.8, 30, 15.2, 22, 'diamond'], [65, 30, 15.2, 22, 'diamond'], [36.8, 48.5, 10.7, 16, 'circle'], [57.4, 48.5, 10.7, 16, 'circle'], [44, 60, 17, 22, 'diamond']]
@@ -155,7 +158,7 @@ export function Preview({ product, photos }) {
       <img className="frame-reference" src={product.image} alt={`${product.name} frame preview`} />
       {slots.map(([x, y, width, height, shape], index) => (
         <div
-          className="frame-slot"
+          className={`frame-slot ${photos[index] ? 'filled' : 'empty'}`}
           key={index}
           style={{
             left: `${x}%`,
@@ -233,36 +236,43 @@ export function PhotoCustomizer({
     enabledSizes[0] ||
     null;
 
-  // Strict per-product image isolation: never read from any shared cross-product state!
-  const [photos, setPhotos] = useState(() => (initialState?.photos ? [...initialState.photos] : []));
+  const savedDraft = !initialState ? getCustomizationDraft(product.id, ownerEmail) : null;
+  const seedState = initialState || savedDraft;
+  const customizationIdRef = useRef(
+    seedState?.customizationId || `CUST-${product.id}-${Date.now().toString(36).toUpperCase()}`
+  );
+
+  // Strict per-product image isolation: load only this product's draft (never leak across products)
+  const [photos, setPhotos] = useState(() => (seedState?.photos ? [...seedState.photos] : []));
   const [activeSlotIdx, setActiveSlotIdx] = useState(0);
   const [selectedSize, setSelectedSize] = useState(
-    initialState?.selectedSize || defaultSizeOpt?.label || product.size || 'Standard'
+    seedState?.selectedSize || defaultSizeOpt?.label || product.size || 'Standard'
   );
-  const [orientation, setOrientation] = useState(initialState?.orientation || 'Landscape');
+  const [orientation, setOrientation] = useState(seedState?.orientation || 'Landscape');
   const configSchema = getProductConfigOptions(product);
   const [selectedConfig, setSelectedConfig] = useState(() => ({
-    material: initialState?.selectedConfig?.material || configSchema.materials?.[0]?.label || '',
-    thickness: initialState?.selectedConfig?.thickness || configSchema.thicknesses?.[0]?.label || '',
-    printingSides: initialState?.selectedConfig?.printingSides || configSchema.printingSides?.[0]?.label || '',
-    lamination: initialState?.selectedConfig?.lamination || configSchema.laminations?.[0]?.label || '',
-    premiumFinishing: initialState?.selectedConfig?.premiumFinishing || 'None',
-    corners: initialState?.selectedConfig?.corners || configSchema.corners?.[0]?.label || '',
-    folds: initialState?.selectedConfig?.folds || configSchema.folds?.[0]?.label || ''
+    material: seedState?.selectedConfig?.material || configSchema.materials?.[0]?.label || '',
+    thickness: seedState?.selectedConfig?.thickness || configSchema.thicknesses?.[0]?.label || '',
+    printingSides: seedState?.selectedConfig?.printingSides || configSchema.printingSides?.[0]?.label || '',
+    lamination: seedState?.selectedConfig?.lamination || configSchema.laminations?.[0]?.label || '',
+    premiumFinishing: seedState?.selectedConfig?.premiumFinishing || 'None',
+    corners: seedState?.selectedConfig?.corners || configSchema.corners?.[0]?.label || '',
+    folds: seedState?.selectedConfig?.folds || configSchema.folds?.[0]?.label || ''
   }));
   const [showPremiumSection, setShowPremiumSection] = useState(
-    Boolean(initialState?.selectedConfig?.premiumFinishing && initialState.selectedConfig.premiumFinishing !== 'None')
+    Boolean(seedState?.selectedConfig?.premiumFinishing && seedState.selectedConfig.premiumFinishing !== 'None')
   );
   const [editorModalOpen, setEditorModalOpen] = useState(false);
   const [sampleModalOpen, setSampleModalOpen] = useState(false);
   const [isDraggingFile, setIsDraggingFile] = useState(false);
-  const [isCustomSizeRequest, setIsCustomSizeRequest] = useState(Boolean(initialState?.isCustomSizeRequest));
-  const [customWidth, setCustomWidth] = useState(initialState?.customWidth || '');
-  const [customHeight, setCustomHeight] = useState(initialState?.customHeight || '');
-  const [customUnit, setCustomUnit] = useState(initialState?.customUnit || 'in');
-  const [personalName, setPersonalName] = useState(initialState?.personalName || '');
-  const [message, setMessage] = useState(initialState?.message || '');
-  const [qty, setQty] = useState(initialState?.qty || 1);
+  const [isCustomSizeRequest, setIsCustomSizeRequest] = useState(Boolean(seedState?.isCustomSizeRequest));
+  const [customWidth, setCustomWidth] = useState(seedState?.customWidth || '');
+  const [customHeight, setCustomHeight] = useState(seedState?.customHeight || '');
+  const [customUnit, setCustomUnit] = useState(seedState?.customUnit || 'in');
+  const [personalName, setPersonalName] = useState(seedState?.personalName || '');
+  const [message, setMessage] = useState(seedState?.message || '');
+  const [qty, setQty] = useState(seedState?.qty || 1);
+  const [designSavedMsg, setDesignSavedMsg] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [progress, setProgress] = useState({ pct: 0, text: '' });
@@ -270,11 +280,60 @@ export function PhotoCustomizer({
   const replaceRef = useRef(null);
   const dragOriginRef = useRef(null);
 
-  // Reset state independently whenever switching products
+  // Restore isolated product draft or reset cleanly whenever switching products
   useEffect(() => {
-    setPhotos(initialState?.photos ? [...initialState.photos] : []);
+    const nextDraft = !initialState ? getCustomizationDraft(product.id, ownerEmail) : null;
+    const src = initialState || nextDraft;
+    customizationIdRef.current =
+      src?.customizationId || `CUST-${product.id}-${Date.now().toString(36).toUpperCase()}`;
+    setPhotos(src?.photos ? [...src.photos] : []);
     setActiveSlotIdx(0);
-  }, [product.id]);
+    setSelectedSize(src?.selectedSize || defaultSizeOpt?.label || product.size || 'Standard');
+    setOrientation(src?.orientation || 'Landscape');
+    setPersonalName(src?.personalName || '');
+    setMessage(src?.message || '');
+    setQty(src?.qty || 1);
+    setIsCustomSizeRequest(Boolean(src?.isCustomSizeRequest));
+    setCustomWidth(src?.customWidth || '');
+    setCustomHeight(src?.customHeight || '');
+  }, [product.id, ownerEmail]);
+
+  // Persist per-product customization draft automatically so returning to Frame A restores Frame A
+  useEffect(() => {
+    if (initialState) return;
+    saveCustomizationDraft(
+      product.id,
+      {
+        customizationId: customizationIdRef.current,
+        photos,
+        selectedSize,
+        selectedConfig,
+        orientation,
+        personalName,
+        message,
+        qty,
+        isCustomSizeRequest,
+        customWidth,
+        customHeight,
+        customUnit
+      },
+      ownerEmail
+    );
+  }, [
+    product.id,
+    ownerEmail,
+    photos,
+    selectedSize,
+    selectedConfig,
+    orientation,
+    personalName,
+    message,
+    qty,
+    isCustomSizeRequest,
+    customWidth,
+    customHeight,
+    customUnit
+  ]);
 
   // Adapt orientation automatically when user chooses a different size dimension
   useEffect(() => {
@@ -374,6 +433,8 @@ export function PhotoCustomizer({
         : activeSizeObj?.sizeCm || product.sizeCm || convertInchesToCm(selectedSize);
 
     const payload = {
+      customizationId: customizationIdRef.current,
+      cartItemId: `CART-${product.id}-${Date.now().toString(36).toUpperCase()}`,
       photos,
       personalName,
       message,
@@ -919,30 +980,81 @@ export function PhotoCustomizer({
           </div>
         )}
 
-        <button
-          type="button"
-          className="btn btn-primary btn-full btn-lg"
-          onClick={handleConfirmAdd}
-          disabled={loading}
-        >
-          {submitLabel
-            ? submitLabel
-            : photos.length
-            ? `Add Custom Design to Cart — ${money(estimatedLineTotal)}`
-            : `Add to Cart — ${money(estimatedLineTotal)}`}
-          <ArrowRight size={18} />
-        </button>
+        {/* Save Design + Add to Cart */}
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          {photos.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-outline"
+              onClick={() => {
+                saveCustomDesign(
+                  {
+                    id: customizationIdRef.current,
+                    productId: product.id,
+                    productName: product.name,
+                    title: `${product.name} (${selectedSize})`,
+                    selectedSize,
+                    selectedConfig,
+                    orientation,
+                    photosCount: photos.length,
+                    previewImage: photos[0]?.thumbData || photos[0]?.previewData || product.image
+                  },
+                  { email: ownerEmail, role: 'customer' }
+                );
+                setDesignSavedMsg('Design saved to your account!');
+                setTimeout(() => setDesignSavedMsg(''), 2500);
+              }}
+            >
+              Save Design
+            </button>
+          )}
+          <button
+            type="button"
+            className="btn btn-primary btn-lg"
+            style={{ flex: 1 }}
+            onClick={handleConfirmAdd}
+            disabled={loading}
+          >
+            {submitLabel
+              ? submitLabel
+              : photos.length
+              ? `Add Custom Design to Cart — ${money(estimatedLineTotal)}`
+              : `Add to Cart — ${money(estimatedLineTotal)}`}
+            <ArrowRight size={18} />
+          </button>
+        </div>
+        {designSavedMsg && (
+          <p style={{ marginTop: '6px', fontSize: '12.5px', fontWeight: '700', color: '#15803d' }}>
+            {designSavedMsg}
+          </p>
+        )}
 
-        {/* Dedicated Mug Bulk Order via WhatsApp Button */}
-        {product.cat === 'Mugs & Bottles' && (
+        {/* Dedicated Mug Bulk Order & Custom Print Bulk Enquiry via WhatsApp */}
+        {(product.cat === 'Mugs & Bottles' || product.cat === 'Business Cards' || product.cat === 'Brochures & Flyers' || product.supportsCustomSize) && (
           <a
-            href={whatsappMugBulkHref}
+            href={product.cat === 'Mugs & Bottles' ? whatsappMugBulkHref : whatsappCustomHref}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() =>
+              logWhatsAppEnquiry({
+                productId: product.id,
+                productName: product.name,
+                enquiryType: product.cat === 'Mugs & Bottles' ? 'Mug Bulk Order' : 'Custom / Bulk Print Enquiry',
+                message: product.cat === 'Mugs & Bottles'
+                  ? `Bulk Order for ${product.name} (${qty}+ mugs)`
+                  : `Customization / Size inquiry for ${product.name} (${selectedSize})`,
+                customerEmail: ownerEmail,
+                qty,
+                customDimensions: customWidth && customHeight ? `${customWidth} × ${customHeight} ${customUnit}` : ''
+              })
+            }
             className="btn btn-outline btn-full"
             style={{ marginTop: '10px', borderColor: '#16a34a', color: '#15803d', textDecoration: 'none' }}
           >
-            <MessageCircle size={16} /> Bulk Orders: Contact via WhatsApp
+            <MessageCircle size={16} />{' '}
+            {product.cat === 'Mugs & Bottles'
+              ? 'Bulk Mug Orders: Enquire Qty & Pricing via WhatsApp'
+              : 'Custom Size / Bulk Enquiry via WhatsApp'}
           </a>
         )}
       </section>

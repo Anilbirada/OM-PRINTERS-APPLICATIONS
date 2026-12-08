@@ -21,7 +21,10 @@ import {
   createQuotationRequest, prepareQuotation, respondToQuotation, convertQuotationToOrder,
   addExpense, computeOrderProfitability, computeBusinessProfitability,
   saveCustomDesign, getSavedDesigns, deleteCustomDesign,
-  addCategory, getCategories, deleteCategory
+  addCategory, getCategories, deleteCategory,
+  getProductConfigOptions, getCustomizationDraft, saveCustomizationDraft,
+  getInvoices, createOrGetInvoiceForOrder, markInvoiceDownloaded,
+  logWhatsAppEnquiry, getWhatsAppEnquiries
 } from './src/db.js';
 import { evaluateDesignQuality } from './src/mediaStore.js';
 
@@ -288,13 +291,13 @@ async function runTestSuite() {
   });
   assert(bizPricing.items[0].unitPrice === (499 + 150 + 50 + 220 + 60), 'Authoritative pricing includes 300 GSM, Double Side, Glossy, Premium Raised Metallic Foil & Rounded Corners');
   const acrPricing = calculateOrderPricing({
-    items: [{ id: 'ACR-01', selectedSize: '12 × 18 in', qty: 1, selectedConfig: { thickness: '8 mm', lamination: 'Sparkle Lamination' } }]
+    items: [{ id: 'ACR-01', selectedSize: '12 × 18 in', qty: 1, selectedConfig: { thickness: '8 mm', lamination: 'Glossy Lamination' } }]
   });
-  assert(acrPricing.items[0].unitPrice === (899 + 200), 'Acrylic 8 mm + Sparkle Lamination pricing resolved authoritatively');
+  assert(acrPricing.items[0].unitPrice === (899 + 200 + 40), 'Acrylic 8 mm + Glossy Lamination pricing resolved authoritatively');
   const broPricing = calculateOrderPricing({
-    items: [{ id: 'BRO-01', selectedSize: 'A4', qty: 1, selectedConfig: { material: 'Silk', lamination: 'Matte Lamination' } }]
+    items: [{ id: 'BRO-01', selectedSize: 'A5', qty: 1, selectedConfig: { material: 'Glass Matte', lamination: 'Matte Lamination' } }]
   });
-  assert(broPricing.items[0].unitPrice === (899 + 120 + 80), 'Brochure Silk + Matte Lamination pricing resolved authoritatively');
+  assert(broPricing.items[0].unitPrice === (699 + 120 + 60), 'Brochure A5 + Glass Matte + Matte Lamination pricing resolved authoritatively');
   assert(bizPricing.bulkDiscount > 0, 'Bulk quantity tier discount applied for 5+ units');
   assert(bizPricing.couponDiscount > 0 && bizPricing.appliedCoupon?.code === 'OM10', 'Valid coupon OM10 applied cleanly');
   assert(bizPricing.gstAmount > 0 && bizPricing.taxableAmount > 0, 'GST taxable breakdown computed');
@@ -401,6 +404,41 @@ async function runTestSuite() {
     blockedOtherDesignDel = true;
   }
   assert(blockedOtherDesignDel === true, 'Other customer blocked from deleting another customer design');
+
+  // 15. Customer Requirements Migration: Catalog, Image Isolation, Invoices & WhatsApp
+  console.log('\nTEST GROUP 15: Customer Catalog Migration, Image Isolation, Invoices & WhatsApp');
+  const migratedProducts = getProducts();
+  const sunboard = migratedProducts.find(p => p.id === 'SUN-01');
+  const acrylic = migratedProducts.find(p => p.id === 'ACR-01');
+  const brochure = migratedProducts.find(p => p.id === 'BRO-01');
+  const bizCard = migratedProducts.find(p => p.id === 'BIZ-01');
+  assert(sunboard?.image === '/products/sunboard-lion.webp', 'Sunboard uses customer-approved Lion image');
+  assert(migratedProducts.filter(p => p.image === '/products/sunboard-lion.webp').length === 1, 'Sunboard Lion image belongs exclusively to SUN-01');
+  assert(acrylic?.image === '/products/acrylic-standoff.webp', 'Acrylic frame uses realistic standoff image');
+  const acrylicCfg = getProductConfigOptions(acrylic);
+  assert(acrylicCfg.laminations.some(l => l.label === 'Matte Lamination') && acrylicCfg.laminations.some(l => l.label === 'Glossy Lamination'), 'Acrylic frame has separate Matte & Glossy lamination');
+  assert(!acrylicCfg.laminations.some(l => l.label.includes('Diamond')), 'Acrylic frame has no Diamond Polished Text LED option');
+  const brochureCfg = getProductConfigOptions(brochure);
+  assert((brochure?.sizeOptions || []).some(s => s.label === 'A5'), 'Brochure includes A5 size');
+  assert(brochureCfg.materials.some(m => m.label === '90 GSM') && brochureCfg.materials.some(m => m.label === '130 GSM') && brochureCfg.materials.some(m => m.label === 'Glass Matte'), 'Brochure includes 90 GSM, 130 GSM & Glass Matte');
+  assert(!brochureCfg.materials.some(m => m.label.includes('Art Paper')), 'Brochure removes Art Paper');
+  const bizCfg = getProductConfigOptions(bizCard);
+  assert(bizCfg.materials.some(m => m.label === '300 GSM') && bizCfg.premiumFinishings.some(f => f.label === 'Raised Metallic Foil'), 'Business cards configured with 300 GSM and Raised Metallic Foil');
+
+  // Image Isolation across products
+  saveCustomizationDraft('WL 01', { photos: [{ name: 'photoA.jpg', data: 'data:image/png;base64,AAA' }], selectedSize: '17 × 20 in' }, 'buyer@omprints.in');
+  const frameBDraft = getCustomizationDraft('WL 08', 'buyer@omprints.in');
+  const frameADraft = getCustomizationDraft('WL 01', 'buyer@omprints.in');
+  assert(frameBDraft === null, 'Frame B does not receive Frame A uploaded photo');
+  assert(frameADraft?.photos?.[0]?.name === 'photoA.jpg', 'Returning to Frame A restores saved customization');
+
+  // Invoices & WhatsApp Enquiries
+  const inv = createOrGetInvoiceForOrder(customOrder.id, adminAuth);
+  assert(Boolean(inv?.invoiceNumber) && getInvoices().some(i => i.orderId === customOrder.id), 'Persistent invoice created for order');
+  markInvoiceDownloaded(inv.invoiceNumber, adminAuth);
+  assert(getInvoices().find(i => i.invoiceNumber === inv.invoiceNumber)?.downloads >= 1, 'Invoice download tracked');
+  logWhatsAppEnquiry({ productId: 'MUG-11', productName: 'Ceramic 11oz Mug', enquiryType: 'Mug Bulk Order', qty: 50, customerEmail: 'buyer@omprints.in' });
+  assert(getWhatsAppEnquiries().some(w => w.productId === 'MUG-11' && w.qty === 50), 'WhatsApp bulk enquiry logged');
 
   console.log('\n================================================');
   console.log(`  QA SUITE COMPLETE: ${passed} PASSED, ${failed} FAILED`);

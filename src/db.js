@@ -21,7 +21,10 @@ const DB_KEYS = {
   MACHINES: 'om_machines',
   QUOTATIONS: 'om_quotations',
   EXPENSES: 'om_expenses',
-  SAVED_DESIGNS: 'om_saved_designs'
+  SAVED_DESIGNS: 'om_saved_designs',
+  INVOICES: 'om_invoices',
+  WHATSAPP_ENQUIRIES: 'om_whatsapp_enquiries',
+  CUSTOMIZATION_DRAFTS: 'om_customization_drafts'
 };
 
 // Web Crypto SHA-256 password hashing with safe fallback for non-HTTPS LAN previews
@@ -143,7 +146,7 @@ export const SEED_PRODUCTS = [
     active: true
   },
 
-  // Acrylic Photo Frames (5 mm / 8 mm thickness + Sparkle / Matte / Glossy Lamination)
+  // Acrylic Photo Frames (5 mm / 8 mm thickness + Matte / Glossy Lamination)
   {
     id: 'ACR-01',
     name: 'Crystal Clear Acrylic Wall Frame',
@@ -152,22 +155,22 @@ export const SEED_PRODUCTS = [
     size: '12 × 18 in',
     sizeCm: '30.5 × 45.7 cm',
     tag: 'New',
-    desc: 'Cast acrylic photo frame available in 5 mm and 8 mm thickness with Sparkle, Matte, or Glossy Lamination.',
+    desc: 'Cast acrylic photo frame available in 5 mm and 8 mm thickness with separate Matte or Glossy Lamination.',
     specifications: [
       '5 mm or 8 mm Cast Acrylic Thickness',
-      'Sparkle, Matte or Glossy Lamination',
+      'Separate Matte or Glossy Lamination',
       'Direct HD UV Fade-Proof Printing',
       'Chrome Standoff Mounting Hardware Included'
     ],
     sizeOptions: buildFrameSizes('12 × 18 in', 899, 1.25),
     supportsCustomSize: true,
     customizable: true,
-    image: '/products/acrylic-frame.svg',
+    image: '/products/acrylic-standoff.webp',
     color: '#e0f2fe',
     active: true
   },
 
-  // Sunboard Cutout (New Product)
+  // Sunboard Cutout (Customer-Approved Exclusive Lion Image)
   {
     id: 'SUN-01',
     name: 'Custom Die-Cut Sunboard Cutout',
@@ -188,7 +191,7 @@ export const SEED_PRODUCTS = [
     ],
     supportsCustomSize: true,
     customizable: true,
-    image: '/products/sunboard-cutout.svg',
+    image: '/products/sunboard-lion.webp',
     color: '#fef3c7',
     active: true
   },
@@ -196,18 +199,19 @@ export const SEED_PRODUCTS = [
   // Other Commercial Print Services
   {
     id: 'BRO-01',
-    name: 'Gloss & Matte Brochures',
+    name: 'Glass Matte Tri-Fold Brochures',
     cat: 'Brochures & Flyers',
     price: 899,
     size: 'A4',
     sizeCm: '21.0 × 29.7 cm',
     tag: 'Popular',
-    desc: 'High-impact promotional brochures with Glossy or Matte finishing across A4, A3, and Tri-Fold sizes.',
-    specifications: ['Glossy & Matte Finishing Options', 'Precision Machine Creased', 'Full Color Both Sides (CMYK)', 'Paper & GSM Configurable in Admin'],
+    desc: 'Glass Matte Tri-Fold, Bi-Fold, and flat brochures in A5, A4, and A3 sizes on 90 GSM & 130 GSM stock.',
+    specifications: ['Glass Matte Tri-Fold Finishing', 'A5, A4 & A3 Sizes Available', '90 GSM & 130 GSM Paper Options', 'Full Color Both Sides (CMYK)'],
     sizeOptions: [
+      { label: 'A5', sizeCm: '14.8 × 21.0 cm', price: 699, enabled: true },
       { label: 'A4', sizeCm: '21.0 × 29.7 cm', price: 899, enabled: true, isDefault: true },
       { label: 'A3', sizeCm: '29.7 × 42.0 cm', price: 1399, enabled: true },
-      { label: 'Tri-Fold (A4)', sizeCm: '21.0 × 29.7 cm', price: 999, enabled: true }
+      { label: 'Glass Matte Tri-Fold (A4)', sizeCm: '21.0 × 29.7 cm', price: 999, enabled: true }
     ],
     qtyOptions: [50, 100, 250, 500],
     minQty: 50,
@@ -497,12 +501,17 @@ export function getProducts() {
       next.qtyOptions = seedMatch.qtyOptions;
       changed = true;
     }
-    if (p.id === 'ACR-01' && (next.specifications || []).some(s => s.includes('Diamond-Polished'))) {
+    if (p.id === 'ACR-01' && ((next.specifications || []).some(s => s.includes('Diamond-Polished') || s.includes('Sparkle')) || next.image === '/products/acrylic-frame.svg')) {
       next.desc = seedMatch.desc;
       next.specifications = seedMatch.specifications;
+      next.image = seedMatch.image;
       changed = true;
     }
-    if (p.id === 'BRO-01' && next.desc?.includes('170-300 GSM')) {
+    if (p.id === 'SUN-01' && next.image !== seedMatch.image) {
+      next.image = seedMatch.image;
+      changed = true;
+    }
+    if (p.id === 'BRO-01' && (next.desc?.includes('170-300 GSM') || next.name === 'Gloss & Matte Brochures' || !(next.sizeOptions || []).some(s => s.label === 'A5'))) {
       next.name = seedMatch.name;
       next.desc = seedMatch.desc;
       next.specifications = seedMatch.specifications;
@@ -720,22 +729,21 @@ export const CATEGORY_CONFIG_SCHEMAS = {
   },
   'Brochures & Flyers': {
     materials: [
-      { label: 'Art Paper', delta: 0 },
-      { label: 'Silk', delta: 120 },
-      { label: '130 GSM', delta: 60 },
-      { label: '90 GSM', delta: -40 }
+      { label: '90 GSM', delta: 0 },
+      { label: '130 GSM', delta: 80 },
+      { label: 'Glass Matte', delta: 120 }
     ],
     printingSides: [
       { label: 'Double Side (CMYK)', delta: 0 },
       { label: 'Single Side', delta: -100 }
     ],
     laminations: [
-      { label: 'Glossy Lamination', delta: 0 },
-      { label: 'Matte Lamination', delta: 80 },
-      { label: 'None', delta: 0 }
+      { label: 'Glass Matte Lamination', delta: 0 },
+      { label: 'Glossy Lamination', delta: 60 },
+      { label: 'Matte Lamination', delta: 60 }
     ],
     folds: [
-      { label: 'Tri-Fold', delta: 0 },
+      { label: 'Glass Matte Tri-Fold', delta: 0 },
       { label: 'Bi-Fold', delta: 0 },
       { label: 'Flat Sheet', delta: -50 }
     ]
@@ -778,14 +786,7 @@ export const CATEGORY_CONFIG_SCHEMAS = {
     ]
   },
   'Wall Frames': {
-    materials: [
-      { label: 'Engineered MDF Classic', delta: 0 },
-      { label: 'Walnut Finish MDF', delta: 120 }
-    ],
-    laminations: [
-      { label: 'Matte Lamination', delta: 0 },
-      { label: 'Glossy Lamination', delta: 60 }
-    ]
+    // Wall frames use standard sizes directly without forcing extra customization options
   },
   'Acrylic Frames': {
     thicknesses: [
@@ -793,8 +794,7 @@ export const CATEGORY_CONFIG_SCHEMAS = {
       { label: '8 mm', delta: 200 }
     ],
     laminations: [
-      { label: 'Sparkle Lamination', delta: 0 },
-      { label: 'Matte Lamination', delta: 40 },
+      { label: 'Matte Lamination', delta: 0 },
       { label: 'Glossy Lamination', delta: 40 }
     ]
   },
@@ -1035,7 +1035,8 @@ export function createOrder(orderData, actor) {
     throw new Error('Storage quota exceeded while saving order.');
   }
 
-  // Persist associated samples & custom size requests
+  // Persist associated samples, invoice & custom size requests
+  createOrGetInvoiceForOrder(newOrder, actor);
   indexOrderSamples(newOrder);
   validatedItems.forEach(it => {
     if (it.isCustomSizeRequest && it.customDimensions) {
@@ -2163,6 +2164,9 @@ export function exportDatabaseBackup() {
     quotations: loadData(DB_KEYS.QUOTATIONS, []),
     expenses: getExpenses(),
     savedDesigns: loadData(DB_KEYS.SAVED_DESIGNS, []),
+    invoices: getInvoices(),
+    whatsappEnquiries: getWhatsAppEnquiries(),
+    customizationDrafts: loadData(DB_KEYS.CUSTOMIZATION_DRAFTS, {}),
     settings: getSettings(),
     audit: getAuditLogs()
   };
@@ -2191,10 +2195,142 @@ export function importDatabaseBackup(jsonString, actor) {
     if (Array.isArray(data.quotations)) saveData(DB_KEYS.QUOTATIONS, data.quotations);
     if (Array.isArray(data.expenses)) saveData(DB_KEYS.EXPENSES, data.expenses);
     if (Array.isArray(data.savedDesigns)) saveData(DB_KEYS.SAVED_DESIGNS, data.savedDesigns);
+    if (Array.isArray(data.invoices)) saveData(DB_KEYS.INVOICES, data.invoices);
+    if (Array.isArray(data.whatsappEnquiries)) saveData(DB_KEYS.WHATSAPP_ENQUIRIES, data.whatsappEnquiries);
+    if (data.customizationDrafts && typeof data.customizationDrafts === 'object') saveData(DB_KEYS.CUSTOMIZATION_DRAFTS, data.customizationDrafts);
     if (data.settings) saveData(DB_KEYS.SETTINGS, data.settings);
     logAudit('IMPORT_BACKUP', actor, { exportDate: data.exportDate });
     return true;
   } catch (err) {
     throw new Error('Failed to restore backup: ' + err.message);
   }
+}
+
+// Per-Product Independent Customization Drafts (Strict Image & Config Isolation)
+export function getCustomizationDraft(productId, ownerEmail = 'guest') {
+  if (!productId) return null;
+  const key = `${(ownerEmail || 'guest').toLowerCase()}::${productId}`;
+  const drafts = loadData(DB_KEYS.CUSTOMIZATION_DRAFTS, {});
+  return drafts[key] || null;
+}
+
+export function saveCustomizationDraft(productId, draft, ownerEmail = 'guest') {
+  if (!productId) return null;
+  const key = `${(ownerEmail || 'guest').toLowerCase()}::${productId}`;
+  const drafts = loadData(DB_KEYS.CUSTOMIZATION_DRAFTS, {});
+  const record = {
+    ...draft,
+    productId,
+    ownerEmail: (ownerEmail || 'guest').toLowerCase(),
+    customizationId: draft?.customizationId || `CUST-${productId}-${Date.now().toString(36).toUpperCase()}`,
+    updatedAt: new Date().toISOString()
+  };
+  saveData(DB_KEYS.CUSTOMIZATION_DRAFTS, { ...drafts, [key]: record });
+  return record;
+}
+
+export function clearCustomizationDraft(productId, ownerEmail = 'guest') {
+  if (!productId) return;
+  const key = `${(ownerEmail || 'guest').toLowerCase()}::${productId}`;
+  const drafts = loadData(DB_KEYS.CUSTOMIZATION_DRAFTS, {});
+  if (drafts[key]) {
+    const next = { ...drafts };
+    delete next[key];
+    saveData(DB_KEYS.CUSTOMIZATION_DRAFTS, next);
+  }
+}
+
+// Persistent Invoice Records
+export function getInvoices() {
+  const stored = loadData(DB_KEYS.INVOICES, []);
+  const orders = getOrders();
+  const byOrderId = new Map(stored.map(inv => [inv.orderId, inv]));
+  let changed = false;
+  const settingsObj = getSettings();
+  orders.forEach(ord => {
+    if (!byOrderId.has(ord.id)) {
+      const inv = buildInvoiceRecordFromOrder(ord, settingsObj);
+      stored.push(inv);
+      byOrderId.set(ord.id, inv);
+      changed = true;
+    }
+  });
+  if (changed) saveData(DB_KEYS.INVOICES, stored);
+  return stored.sort((a, b) => new Date(b.issuedAt) - new Date(a.issuedAt));
+}
+
+function buildInvoiceRecordFromOrder(order, settingsObj = getSettings()) {
+  const snap = order.pricingSnapshot || {};
+  const gstRate = Number(snap.gstRate ?? settingsObj.gstRate ?? 18);
+  const finalTotal = Number(order.total || 0);
+  const taxableAmount = snap.taxableAmount != null ? Number(snap.taxableAmount) : Number((finalTotal / (1 + gstRate / 100)).toFixed(2));
+  const gstAmount = snap.gstAmount != null ? Number(snap.gstAmount) : Number((finalTotal - taxableAmount).toFixed(2));
+  return {
+    id: order.invoiceNumber || `INV-${order.id}`,
+    invoiceNumber: order.invoiceNumber || `INV-${order.id}`,
+    orderId: order.id,
+    orderDate: order.date,
+    issuedAt: order.date || new Date().toISOString(),
+    customerName: order.customer || '',
+    customerEmail: order.email || '',
+    customerPhone: order.phone || '',
+    customerAddress: order.address || '',
+    customerGstin: order.customerGstin || '',
+    businessName: settingsObj.businessName || 'OM PRINTS',
+    businessGstin: settingsObj.gstin || '',
+    subtotal: Number(snap.rawSubtotal ?? finalTotal),
+    discounts: Number(snap.bulkDiscount || 0) + Number(snap.couponDiscount || 0),
+    taxableAmount,
+    gstRate,
+    gstAmount,
+    deliveryCharge: Number(snap.deliveryCharge || 0),
+    finalAmount: finalTotal,
+    paymentStatus: order.paymentStatus || 'Due on Delivery',
+    paymentMethod: order.method || 'Standard',
+    items: order.items || [],
+    downloads: 0
+  };
+}
+
+export function createOrGetInvoiceForOrder(orderOrId, actor) {
+  const order = typeof orderOrId === 'string' ? getOrders().find(o => o.id === orderOrId) : orderOrId;
+  if (!order) return null;
+  const all = loadData(DB_KEYS.INVOICES, []);
+  const existing = all.find(inv => inv.orderId === order.id);
+  if (existing) return existing;
+  const created = buildInvoiceRecordFromOrder(order);
+  saveData(DB_KEYS.INVOICES, [created, ...all]);
+  if (actor) logAudit('GENERATE_INVOICE', actor, { invoiceNumber: created.invoiceNumber, orderId: order.id });
+  return created;
+}
+
+export function markInvoiceDownloaded(invoiceNumber, actor) {
+  const all = loadData(DB_KEYS.INVOICES, []);
+  const next = all.map(inv => inv.invoiceNumber === invoiceNumber ? { ...inv, downloads: (inv.downloads || 0) + 1, lastDownloadedAt: new Date().toISOString() } : inv);
+  saveData(DB_KEYS.INVOICES, next);
+  if (actor) logAudit('DOWNLOAD_INVOICE', actor, { invoiceNumber });
+  return next;
+}
+
+// WhatsApp Enquiries Log
+export function getWhatsAppEnquiries() {
+  return loadData(DB_KEYS.WHATSAPP_ENQUIRIES, []);
+}
+
+export function logWhatsAppEnquiry({ productId = '', productName = '', enquiryType = 'General', message = '', customerEmail = '', customerName = '', qty = '', customDimensions = '' }) {
+  const all = getWhatsAppEnquiries();
+  const entry = {
+    id: 'WA-' + Date.now().toString(36).toUpperCase(),
+    timestamp: new Date().toISOString(),
+    productId,
+    productName,
+    enquiryType,
+    message,
+    customerEmail,
+    customerName,
+    qty,
+    customDimensions
+  };
+  saveData(DB_KEYS.WHATSAPP_ENQUIRIES, [entry, ...all].slice(0, 300));
+  return entry;
 }

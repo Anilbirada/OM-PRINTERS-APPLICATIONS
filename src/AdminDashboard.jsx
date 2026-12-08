@@ -19,7 +19,8 @@ import {
   getSettings, saveSettings,
   exportDatabaseBackup, importDatabaseBackup,
   getAuditLogs, CATEGORIES, ORDER_STATUSES, STANDARD_SIZES,
-  formatDimensionsDisplay, convertInchesToCm
+  formatDimensionsDisplay, convertInchesToCm,
+  getInvoices, createOrGetInvoiceForOrder, markInvoiceDownloaded, getWhatsAppEnquiries
 } from './db.js';
 import { SavedPhotos, Preview } from './PhotoCustomizer.jsx';
 import { downloadOriginalMedia } from './mediaStore.js';
@@ -41,6 +42,9 @@ export default function AdminDashboard({ go, onSignOut, actor, onDataSync }) {
   const [customSizeReqs, setCustomSizeReqs] = useState(getCustomSizeRequests);
   const [settings, setSettings] = useState(getSettings);
   const [auditLogs, setAuditLogs] = useState(getAuditLogs);
+  const [invoices, setInvoices] = useState(getInvoices);
+  const [waEnquiries, setWaEnquiries] = useState(getWhatsAppEnquiries);
+  const [invoiceSearch, setInvoiceSearch] = useState('');
 
   const [toast, setToast] = useState('');
   const [errorToast, setErrorToast] = useState('');
@@ -80,6 +84,8 @@ export default function AdminDashboard({ go, onSignOut, actor, onDataSync }) {
     setCustomSizeReqs(getCustomSizeRequests());
     setSettings(getSettings());
     setAuditLogs(getAuditLogs());
+    setInvoices(getInvoices());
+    setWaEnquiries(getWhatsAppEnquiries());
     if (onDataSync) onDataSync();
     showToast('Dashboard refreshed with latest data');
   };
@@ -205,12 +211,25 @@ export default function AdminDashboard({ go, onSignOut, actor, onDataSync }) {
     }
 
     const existing = productModal?.item;
+    const materialsRaw = (fd.get('configMaterials') || '').toString().trim();
+    const laminationsRaw = (fd.get('configLaminations') || '').toString().trim();
+    let configOptions = existing?.configOptions ? { ...existing.configOptions } : undefined;
+    if (materialsRaw || laminationsRaw) {
+      configOptions = configOptions || {};
+      if (materialsRaw) {
+        configOptions.materials = materialsRaw.split(',').map(s => s.trim()).filter(Boolean).map((label, idx) => ({ label, delta: idx === 0 ? 0 : 60 }));
+      }
+      if (laminationsRaw) {
+        configOptions.laminations = laminationsRaw.split(',').map(s => s.trim()).filter(Boolean).map((label, idx) => ({ label, delta: idx === 0 ? 0 : 40 }));
+      }
+    }
     const payload = {
       ...(existing || {}),
       id, name, cat, price, size, sizeCm, tag, desc,
       image: productImageDraft || image,
       gallery: productGalleryDraft,
       specifications,
+      ...(configOptions ? { configOptions } : {}),
       supportsCustomSize, customizable, active: existing ? existing.active !== false : true
     };
 
@@ -459,6 +478,8 @@ export default function AdminDashboard({ go, onSignOut, actor, onDataSync }) {
             ['Inventory', PackageCheck],
             ['Machines', Cpu],
             ['Customers', Users],
+            ['Invoices', FileText, invoices.length],
+            ['WhatsApp Enquiries', MessageCircle, waEnquiries.length],
             ['Payments', Wallet],
             ['Finance & Coupons', TrendingUp],
             ['Analytics', BarChart3],
@@ -1241,6 +1262,145 @@ export default function AdminDashboard({ go, onSignOut, actor, onDataSync }) {
           </div>
         )}
 
+        {/* ================= TAB: INVOICES ================= */}
+        {tab === 'Invoices' && (
+          <div className="admin-panel">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px', gap: '12px', flexWrap: 'wrap' }}>
+              <div>
+                <b style={{ fontSize: '16px', display: 'block' }}>Invoice History &amp; Tax Billing</b>
+                <p style={{ fontSize: '13px', color: '#64748b' }}>View, print, or download PDF GST/Tax invoices linked to customer orders.</p>
+              </div>
+              <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+                <div className="search-input-wrap" style={{ minWidth: '260px' }}>
+                  <Search size={16} color="#64748b" />
+                  <input
+                    placeholder="Search invoice #, order ID, customer..."
+                    value={invoiceSearch}
+                    onChange={e => setInvoiceSearch(e.target.value)}
+                  />
+                </div>
+              </div>
+            </div>
+            <div className="table-responsive">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Invoice #</th>
+                    <th>Order ID</th>
+                    <th>Date</th>
+                    <th>Customer</th>
+                    <th>Taxable / GST</th>
+                    <th>Total</th>
+                    <th>Payment</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {invoices
+                    .filter(inv => `${inv.invoiceNumber} ${inv.orderId} ${inv.customerName} ${inv.customerEmail}`.toLowerCase().includes(invoiceSearch.toLowerCase()))
+                    .map(inv => {
+                      const matchedOrder = orders.find(o => o.id === inv.orderId);
+                      return (
+                        <tr key={inv.invoiceNumber}>
+                          <td><b>{inv.invoiceNumber}</b></td>
+                          <td><code>{inv.orderId}</code></td>
+                          <td><small>{inv.issuedAt ? new Date(inv.issuedAt).toLocaleDateString('en-IN') : '-'}</small></td>
+                          <td>
+                            <b>{inv.customerName || 'Customer'}</b>
+                            <br />
+                            <small style={{ color: '#64748b' }}>{inv.customerEmail}</small>
+                          </td>
+                          <td>
+                            <small>
+                              {money(inv.taxableAmount)} + {money(inv.gstAmount)} ({inv.gstRate}% GST)
+                            </small>
+                          </td>
+                          <td><b>{money(inv.finalAmount)}</b></td>
+                          <td><span className="status-pill status-confirmed">{inv.paymentStatus}</span></td>
+                          <td>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-primary"
+                              onClick={() => {
+                                if (matchedOrder) {
+                                  createOrGetInvoiceForOrder(matchedOrder, actor);
+                                  markInvoiceDownloaded(inv.invoiceNumber, actor);
+                                  setInvoices(getInvoices());
+                                  setInvoiceModal({ order: matchedOrder, item: null });
+                                }
+                              }}
+                              disabled={!matchedOrder}
+                            >
+                              <FileText size={13} /> View / Print PDF
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  {invoices.length === 0 && (
+                    <tr>
+                      <td colSpan="8" style={{ textAlign: 'center', padding: '32px', color: '#94a3b8' }}>No invoices generated yet.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* ================= TAB: WHATSAPP ENQUIRIES ================= */}
+        {tab === 'WhatsApp Enquiries' && (
+          <div className="admin-panel">
+            <b style={{ fontSize: '16px', display: 'block', marginBottom: '6px' }}>WhatsApp Bulk &amp; Custom Size Enquiries</b>
+            <p style={{ fontSize: '13px', color: '#64748b', marginBottom: '18px' }}>
+              Tracked customer enquiries initiated from Photo Frames, Mugs Bulk Orders, and Custom Print pages.
+            </p>
+            <div className="table-responsive">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Time</th>
+                    <th>Type</th>
+                    <th>Product</th>
+                    <th>Customer</th>
+                    <th>Qty / Size</th>
+                    <th>Message</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {waEnquiries.map(enq => (
+                    <tr key={enq.id}>
+                      <td><small>{new Date(enq.timestamp).toLocaleString('en-IN')}</small></td>
+                      <td><span className="status-pill status-confirmed">{enq.enquiryType}</span></td>
+                      <td><b>{enq.productName || '-'}</b> <small style={{ color: '#64748b' }}>({enq.productId || 'General'})</small></td>
+                      <td><small>{enq.customerEmail || 'Guest'}</small></td>
+                      <td><small>{enq.qty ? `${enq.qty} units` : ''} {enq.customDimensions || ''}</small></td>
+                      <td><small>{enq.message}</small></td>
+                      <td>
+                        <a
+                          href={`https://wa.me/${settings.whatsappNumber || '919686999333'}?text=${encodeURIComponent(`Follow-up on ${enq.enquiryType}: ${enq.productName}`)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="btn btn-sm btn-outline"
+                          style={{ borderColor: '#16a34a', color: '#15803d', textDecoration: 'none' }}
+                        >
+                          <MessageCircle size={13} /> Open WhatsApp
+                        </a>
+                      </td>
+                    </tr>
+                  ))}
+                  {waEnquiries.length === 0 && (
+                    <tr>
+                      <td colSpan="7" style={{ textAlign: 'center', padding: '32px', color: '#94a3b8' }}>No WhatsApp enquiries logged yet.</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
         {/* ================= TAB: AUDIT LOG ================= */}
         {tab === 'Audit Log' && (
           <div className="admin-panel">
@@ -1777,7 +1937,11 @@ export default function AdminDashboard({ go, onSignOut, actor, onDataSync }) {
                       <img src={imgUrl} alt={`Gallery ${idx + 1}`} style={{ width: '100%', height: '100%', objectFit: 'contain', cursor: 'pointer' }} onClick={() => setProductImageDraft(imgUrl)} title="Click to set as primary image" />
                       <button
                         type="button"
-                        onClick={() => setProductGalleryDraft(prev => prev.filter((_, i) => i !== idx))}
+                        onClick={() => {
+                          if (window.confirm('Remove this image from the product gallery?')) {
+                            setProductGalleryDraft(prev => prev.filter((_, i) => i !== idx));
+                          }
+                        }}
                         style={{ position: 'absolute', top: '2px', right: '2px', background: '#dc2626', color: '#fff', width: '16px', height: '16px', borderRadius: '50%', fontSize: '11px', lineHeight: '16px' }}
                         title="Remove image"
                       >
@@ -1802,6 +1966,27 @@ export default function AdminDashboard({ go, onSignOut, actor, onDataSync }) {
               <div className="form-group">
                 <label>Product Description</label>
                 <textarea className="form-control" name="desc" defaultValue={productModal.item?.desc || ''} rows="2" />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
+                <div className="form-group">
+                  <label>Materials / GSM Options (comma-separated, optional)</label>
+                  <input
+                    className="form-control"
+                    name="configMaterials"
+                    defaultValue={productModal.item?.configOptions?.materials?.map(m => m.label).join(', ') || ''}
+                    placeholder="e.g. 90 GSM, 130 GSM, Glass Matte"
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Lamination / Finishings (comma-separated, optional)</label>
+                  <input
+                    className="form-control"
+                    name="configLaminations"
+                    defaultValue={productModal.item?.configOptions?.laminations?.map(l => l.label).join(', ') || ''}
+                    placeholder="e.g. Matte Lamination, Glossy Lamination"
+                  />
+                </div>
               </div>
 
               <div className="form-group">

@@ -2663,11 +2663,21 @@ table.admin-table tr:hover td {
 .frame-slot {
   position: absolute;
   overflow: hidden;
-  background: #dde3f0;
+  background: transparent;
   display: flex;
   align-items: center;
   justify-content: center;
   line-height: 1;
+}
+
+.frame-slot.empty {
+  background: rgba(255, 255, 255, 0.14);
+  border: 1.5px dashed rgba(99, 102, 241, 0.52);
+  backdrop-filter: blur(1px);
+}
+
+.frame-slot.filled {
+  background: #ffffff;
 }
 
 .frame-slot img {
@@ -2677,9 +2687,17 @@ table.admin-table tr:hover td {
 }
 
 .frame-slot span {
-  color: #334155;
-  font-size: clamp(12px, 2vw, 20px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #ffffff;
+  font-size: 11px;
   font-weight: 800;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.18);
 }
 
 .mug-print {

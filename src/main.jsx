@@ -19,7 +19,7 @@ import {
   getProducts, getOrders, createOrder, authenticate, createAccount,
   reviseOrderSample, getNotificationsForCustomer, markNotificationRead,
   markAllNotificationsRead, CATEGORIES, getSettings, formatDimensionsDisplay,
-  calculateOrderPricing, validateCoupon, respondToDesignProof
+  calculateOrderPricing, validateCoupon, respondToDesignProof, logWhatsAppEnquiry
 } from './db.js';
 
 const money = n => '₹' + Number(n || 0).toLocaleString('en-IN');
@@ -505,6 +505,15 @@ function ProductOrderModal({
                 href={`https://wa.me/${whatsappNumber}?text=${encodeURIComponent(`Hello OM PRINTS! I would like customization help for ${product.name} (${product.id}).`)}`}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={() =>
+                  logWhatsAppEnquiry({
+                    productId: product.id,
+                    productName: product.name,
+                    enquiryType: 'Product Customization Help',
+                    message: `Customization help for ${product.name} (${product.id})`,
+                    customerEmail: ownerEmail
+                  })
+                }
                 style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '13px', fontWeight: '700', color: '#15803d', textDecoration: 'none', marginTop: '4px' }}
               >
                 <MessageCircle size={14} /> Need customization help? Chat on WhatsApp (+{whatsappNumber})
@@ -607,6 +616,8 @@ function App() {
   // UI State
   const [mobileMenu, setMobileMenu] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState(null);
+  const [createDesignOpen, setCreateDesignOpen] = useState(false);
+  const [createDesignTemplateIdx, setCreateDesignTemplateIdx] = useState(0);
   const [editingCartItem, setEditingCartItem] = useState(null);
   const [editingOrderSample, setEditingOrderSample] = useState(null);
   const [authModal, setAuthModal] = useState(false);
@@ -675,9 +686,12 @@ function App() {
   // Cart operations
   const addToCart = (product, extra = {}) => {
     const qty = Math.max(1, Number(extra.qty) || 1);
+    const uid = 'item-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
     const item = {
       ...product,
-      uid: 'item-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+      uid,
+      cartItemId: extra.cartItemId || uid,
+      customizationId: extra.customizationId || `CUST-${product.id}-${Date.now().toString(36).toUpperCase()}`,
       qty,
       ...extra
     };
@@ -1060,7 +1074,7 @@ function App() {
             setCategory(cat || 'All Products');
             navigate('shop');
           }}
-          onCreateDesign={cat => { setCategory(cat || 'Wall Frames'); navigate('shop'); }}
+          onCreateDesign={() => setCreateDesignOpen(true)}
           settings={settings}
           whatsappGeneralHref={whatsappGeneralHref}
           ProductCarouselShelf={ProductCarouselShelf}
@@ -2027,6 +2041,77 @@ function App() {
           ownerEmail={user?.email || 'guest'}
           whatsappNumber={settings.whatsappNumber || '919686999333'}
         />
+      )}
+
+      {/* ================= MODAL: CREATE YOUR OWN DESIGN (REFERENCE FRAMES + LIVE CUSTOMIZER) ================= */}
+      {createDesignOpen && (
+        <div className="modal-overlay" onClick={() => setCreateDesignOpen(false)}>
+          <div className="modal-content wide" style={{ maxWidth: '1040px' }} onClick={e => e.stopPropagation()}>
+            <button className="modal-close-btn" onClick={() => setCreateDesignOpen(false)} aria-label="Close"><X size={18} /></button>
+            <span className="section-tag">CREATE YOUR OWN DESIGN</span>
+            <h2 style={{ fontSize: '24px', fontWeight: '800', marginBottom: '6px' }}>Select a Reference Frame &amp; Upload Your Photo</h2>
+            <p style={{ fontSize: '13.5px', color: '#475569', marginBottom: '14px' }}>
+              Choose a reference frame style below, upload your photo, adjust position/zoom/rotation, preview realistically, and save directly to your cart.
+            </p>
+            {(() => {
+              const refTemplates = [
+                {
+                  label: 'Classic Black Wall Frame',
+                  product: {
+                    ...(products.find(p => p.id === 'WL 10') || products[0]),
+                    id: 'CUSTOM-BLK-FRAME',
+                    name: 'Custom Black Wall Frame',
+                    cat: 'Wall Frames',
+                    image: '/products/black-frame-ref.webp',
+                    price: 599,
+                    size: '12 × 18 in',
+                    supportsCustomSize: true,
+                    customizable: true
+                  }
+                },
+                {
+                  label: 'Crystal Acrylic Standoff',
+                  product: products.find(p => p.id === 'ACR-01') || products[0]
+                },
+                {
+                  label: 'Family Collage Frame',
+                  product: products.find(p => p.id === 'WL 01') || products[0]
+                },
+                {
+                  label: 'Heritage 5-Photo Wall Frame',
+                  product: products.find(p => p.id === 'WL 08') || products[0]
+                }
+              ];
+              const activeTpl = refTemplates[createDesignTemplateIdx] || refTemplates[0];
+              return (
+                <>
+                  <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '16px' }}>
+                    {refTemplates.map((tpl, idx) => (
+                      <button
+                        key={tpl.label}
+                        type="button"
+                        onClick={() => setCreateDesignTemplateIdx(idx)}
+                        className={`btn btn-sm ${createDesignTemplateIdx === idx ? 'btn-primary' : 'btn-outline'}`}
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                      >
+                        <img src={tpl.product.image} alt={tpl.label} style={{ width: '24px', height: '24px', objectFit: 'cover', borderRadius: '4px' }} />
+                        {tpl.label}
+                      </button>
+                    ))}
+                  </div>
+                  <PhotoCustomizer
+                    key={activeTpl.product.id}
+                    product={activeTpl.product}
+                    onAdd={addToCart}
+                    onDone={() => setCreateDesignOpen(false)}
+                    ownerEmail={user?.email || 'guest'}
+                    whatsappNumber={settings.whatsappNumber || '919686999333'}
+                  />
+                </>
+              );
+            })()}
+          </div>
+        </div>
       )}
 
       {/* ================= MODAL: EDIT CART ITEM SAMPLE / SIZE ================= */}
