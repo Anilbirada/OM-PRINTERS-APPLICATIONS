@@ -19,7 +19,8 @@ import {
   getProducts, getOrders, createOrder, authenticate, createAccount,
   reviseOrderSample, getNotificationsForCustomer, markNotificationRead,
   markAllNotificationsRead, CATEGORIES, getSettings, formatDimensionsDisplay,
-  calculateOrderPricing, validateCoupon, respondToDesignProof, logWhatsAppEnquiry
+  calculateOrderPricing, validateCoupon, respondToDesignProof, logWhatsAppEnquiry,
+  clearCustomizationDraft
 } from './db.js';
 
 const money = n => '₹' + Number(n || 0).toLocaleString('en-IN');
@@ -632,6 +633,8 @@ function App() {
   const [proofModalOrder, setProofModalOrder] = useState(null);
   const [proofComment, setProofComment] = useState('');
   const [isScrolled, setIsScrolled] = useState(false);
+  const [isSubmittingOrder, setIsSubmittingOrder] = useState(false);
+  const checkoutIdempotencyRef = useRef(`IDEMP-${Date.now().toString(36)}`);
 
   useEffect(() => {
     const onScroll = () => setIsScrolled(window.scrollY > 36);
@@ -729,7 +732,7 @@ function App() {
   };
 
   const totalCartCount = cart.reduce((sum, item) => sum + (item.qty || 1), 0);
-  const cartSubtotal = cart.reduce((sum, item) => sum + (Number(item.price) * (item.qty || 1)), 0);
+  const cartSubtotal = pricingSummary.rawSubtotal;
   const unreadNotifCount = notifications.filter(n => !n.read).length;
 
   // Filtered & Sorted Products
@@ -846,6 +849,7 @@ function App() {
   // Place Order Handler (Prices validated authoritatively inside createOrder)
   const handlePlaceOrder = e => {
     e.preventDefault();
+    if (isSubmittingOrder) return;
     if (!user) {
       openAuthModal('login');
       return notify('Please sign in or register to place your order.');
@@ -853,12 +857,17 @@ function App() {
     if (cart.length === 0) return notify('Your cart is empty.');
 
     const fd = new FormData(e.currentTarget);
-    const phone = fd.get('phone').trim();
-    const pin = fd.get('pin').trim();
-    const address = fd.get('address').trim();
-    const city = fd.get('city').trim();
+    const recipientName = (fd.get('name') || user.name || '').trim();
+    const phone = (fd.get('phone') || '').trim();
+    const pin = (fd.get('pin') || '').trim();
+    const address = (fd.get('address') || '').trim();
+    const city = (fd.get('city') || '').trim();
+    const gstin = (fd.get('gstin') || '').trim().toUpperCase();
     const method = fd.get('method');
 
+    if (!recipientName) {
+      return notify('Please enter the recipient name.');
+    }
     if (!/^[6-9]\d{9}$/.test(phone.replace(/\D/g, ''))) {
       return notify('Please enter a valid 10-digit Indian mobile number.');
     }
@@ -868,18 +877,25 @@ function App() {
     if (!address || !city) {
       return notify('Please provide complete delivery address.');
     }
+    if (gstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstin)) {
+      return notify('Please enter a valid 15-character GSTIN (e.g. 29ABCDE1234F1Z5) or leave blank.');
+    }
 
+    setIsSubmittingOrder(true);
     try {
+      const orderedSnapshot = [...cart];
       const orderPayload = {
-        customer: user.name,
+        idempotencyKey: checkoutIdempotencyRef.current,
+        customer: recipientName,
         email: user.email,
         phone,
         address,
         city,
         pin,
-        gstin: fd.get('gstin')?.trim() || '',
+        gstin,
+        customerGstin: gstin,
         method,
-        items: cart,
+        items: orderedSnapshot,
         couponCode: appliedCouponCode,
         applyDelivery: true,
         shipping: pricingSummary.deliveryCharge,
@@ -887,6 +903,8 @@ function App() {
       };
 
       const newOrder = createOrder(orderPayload, user);
+      orderedSnapshot.forEach(it => clearCustomizationDraft(it.id, user.email));
+      checkoutIdempotencyRef.current = `IDEMP-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
       setOrders(getOrders());
       setCart([]);
       setAppliedCouponCode('');
@@ -895,6 +913,8 @@ function App() {
       navigate('success');
     } catch (err) {
       notify(err.message);
+    } finally {
+      setIsSubmittingOrder(false);
     }
   };
 
@@ -1416,8 +1436,8 @@ function App() {
                   <Package size={22} color="#06b6d4" />
                 </label>
 
-                <button type="submit" className="btn btn-primary btn-full btn-lg" style={{ marginTop: '24px' }}>
-                  Confirm &amp; Place Order ({money(pricingSummary.finalTotal)}) <ArrowRight size={18} />
+                <button type="submit" className="btn btn-primary btn-full btn-lg" style={{ marginTop: '24px' }} disabled={isSubmittingOrder}>
+                  {isSubmittingOrder ? 'Processing Order...' : `Confirm & Place Order (${money(pricingSummary.finalTotal)})`} <ArrowRight size={18} />
                 </button>
               </div>
             </div>
@@ -2181,4 +2201,38 @@ function App() {
   );
 }
 
-createRoot(document.getElementById('root')).render(<App />);
+class AppErrorBoundary extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false, message: '' };
+  }
+  static getDerivedStateFromError(error) {
+    return { hasError: true, message: error?.message || 'Unexpected application error' };
+  }
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: '24px', background: '#f8fafc', fontFamily: 'Plus Jakarta Sans, sans-serif' }}>
+          <div style={{ maxWidth: '480px', background: '#ffffff', border: '1.5px solid #e2e8f0', borderRadius: '18px', padding: '28px', textAlign: 'center', boxShadow: '0 12px 30px rgba(15,23,42,0.08)' }}>
+            <h2 style={{ fontSize: '20px', fontWeight: '800', color: '#0f172a', marginBottom: '8px' }}>Something went wrong</h2>
+            <p style={{ fontSize: '13.5px', color: '#475569', marginBottom: '18px' }}>{this.state.message}</p>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => window.location.reload()}
+            >
+              Reload Application
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+createRoot(document.getElementById('root')).render(
+  <AppErrorBoundary>
+    <App />
+  </AppErrorBoundary>
+);

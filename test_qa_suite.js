@@ -440,6 +440,48 @@ async function runTestSuite() {
   logWhatsAppEnquiry({ productId: 'MUG-11', productName: 'Ceramic 11oz Mug', enquiryType: 'Mug Bulk Order', qty: 50, customerEmail: 'buyer@omprints.in' });
   assert(getWhatsAppEnquiries().some(w => w.productId === 'MUG-11' && w.qty === 50), 'WhatsApp bulk enquiry logged');
 
+  // 16. Failure, Deduplication & GSTIN Validation Tests
+  console.log('\nTEST GROUP 16: Enterprise Failure, Deduplication & GSTIN Validation');
+  let rejectedEmpty = false;
+  try {
+    createOrder({ customer: 'Anil', email: 'buyer@omprints.in', items: [] }, customerAuth);
+  } catch {
+    rejectedEmpty = true;
+  }
+  assert(rejectedEmpty === true, 'Zero-item order rejected');
+
+  let rejectedBadGstin = false;
+  try {
+    createOrder({
+      customer: 'Anil',
+      email: 'buyer@omprints.in',
+      gstin: 'BAD-GSTIN-123',
+      items: [{ id: 'WL 01', name: 'Family Tree Memories', qty: 1 }]
+    }, customerAuth);
+  } catch {
+    rejectedBadGstin = true;
+  }
+  assert(rejectedBadGstin === true, 'Invalid GSTIN format rejected on backend');
+
+  const countBeforeIdemp = getOrders().length;
+  const idempOrder1 = createOrder({
+    idempotencyKey: 'TEST-IDEMP-001',
+    customer: 'Anil',
+    email: 'buyer@omprints.in',
+    gstin: '29ABCDE1234F1Z5',
+    items: [{ id: 'WL 01', name: 'Family Tree Memories', qty: 1 }]
+  }, customerAuth);
+  const idempOrder2 = createOrder({
+    idempotencyKey: 'TEST-IDEMP-001',
+    customer: 'Anil',
+    email: 'buyer@omprints.in',
+    gstin: '29ABCDE1234F1Z5',
+    items: [{ id: 'WL 01', name: 'Family Tree Memories', qty: 1 }]
+  }, customerAuth);
+  assert(idempOrder1.id === idempOrder2.id && getOrders().length === countBeforeIdemp + 1, 'Duplicate order prevented via idempotencyKey');
+  const gstInvoice = createOrGetInvoiceForOrder(idempOrder1.id, adminAuth);
+  assert(gstInvoice.customerGstin === '29ABCDE1234F1Z5', 'Validated customer GSTIN propagated to persistent invoice');
+
   console.log('\n================================================');
   console.log(`  QA SUITE COMPLETE: ${passed} PASSED, ${failed} FAILED`);
   console.log('================================================\n');

@@ -957,6 +957,18 @@ export function createOrder(orderData, actor) {
     throw new Error('Cannot create an order with zero items.');
   }
 
+  // Idempotency guard: prevent duplicate orders from rapid double-clicks or retries
+  const existingOrders = getOrders();
+  if (orderData.idempotencyKey) {
+    const duplicate = existingOrders.find(o => o.idempotencyKey === orderData.idempotencyKey);
+    if (duplicate) return duplicate;
+  }
+
+  const gstinClean = (orderData.customerGstin || orderData.gstin || '').trim().toUpperCase();
+  if (gstinClean && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(gstinClean)) {
+    throw new Error('Invalid GSTIN format. Expected 15-character Indian GSTIN (e.g. 29ABCDE1234F1Z5).');
+  }
+
   const productsList = getProducts();
   const settingsObj = getSettings();
   const pricing = calculateOrderPricing(
@@ -1002,6 +1014,8 @@ export function createOrder(orderData, actor) {
 
   const newOrder = {
     ...orderData,
+    gstin: gstinClean,
+    customerGstin: gstinClean,
     id: orderId,
     invoiceNumber: 'INV-' + orderId,
     date: nowIso,
@@ -2275,7 +2289,7 @@ function buildInvoiceRecordFromOrder(order, settingsObj = getSettings()) {
     customerEmail: order.email || '',
     customerPhone: order.phone || '',
     customerAddress: order.address || '',
-    customerGstin: order.customerGstin || '',
+    customerGstin: order.customerGstin || order.gstin || '',
     businessName: settingsObj.businessName || 'OM PRINTS',
     businessGstin: settingsObj.gstin || '',
     subtotal: Number(snap.rawSubtotal ?? finalTotal),
